@@ -121,17 +121,4 @@ internal object YouTubeSurfacePolicy {
         return null
     }
 
-    fun protectedNavigationIntent(
-        intent: YouTubeNavigationDestination,
-        selectedDestination: YouTubeNavigationDestination
-    ): YouTubeProtectedSurface? {
-        // YouTube can deliver an old bottom-tab click after a newer tab is already selected.
-        if (intent != selectedDestination) return null
-        return when (intent) {
-            YouTubeNavigationDestination.HOME -> YouTubeProtectedSurface.HOME
-            YouTubeNavigationDestination.SUBSCRIPTIONS ->
-                YouTubeProtectedSurface.SUBSCRIPTIONS
-            else -> null
-        }
-    }
 }

@@ -28,12 +28,6 @@ internal object YouTubeUiIdentity {
         inlinePlayerVisible: Boolean
     ): Boolean = watchPlayerVisible && watchPanelVisible && !inlinePlayerVisible
 
-    fun shouldRetryBackAfterIme(
-        startedOnSearch: Boolean,
-        inputMethodWasVisible: Boolean,
-        searchStillVisible: Boolean
-    ): Boolean = startedOnSearch && inputMethodWasVisible && searchStillVisible
-
     fun isAllowedSecondarySurfaceId(compactId: String): Boolean =
         compactId == "menu_search"
 

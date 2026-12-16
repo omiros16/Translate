@@ -210,10 +210,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             val cover = observation.cover
             if (lastInstagramScreen != expected || cover == null ||
                 instagramOverlay.visibleCurtain()?.second != cover.rect()) {
-                if (ProtectionFlightRecorder.ENABLED && expected == InstagramScreen.HOME_FEED) {
-                    ProtectionFlightRecorder.record(this, "instagram.home.reader",
-                        "fallback cover=$cover curtain=${instagramOverlay.visibleCurtain()?.second}")
-                }
                 fallBackFromSearchInput()
             }
             return
@@ -238,8 +234,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         instagramOverlay.updateReelsTabGuard(observation.reelsTab?.rect())
         instagramOverlay.updateSearchReturnGuard(observation.back?.rect(), ::onSearchReturnBack)
         observeInstagramScreen(InstagramScreen.SEARCH_RESULTS, observation.windowId)
-        if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-            this, "instagram.search.input", "focused=true window=${observation.windowId}")
         if (instagramOverlay.hasVisibleWindows) scheduleOverlayForegroundCheck()
     }
 
@@ -340,8 +334,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     private var youtubeLastVerifiedScreen = YouTubeCurtainScreen.UNKNOWN
     private var youtubeAllowedFlipSince = 0L
     private var youtubeBarsRestoredAt = 0L
-    private var lastYouTubeCurtainStateSignature = ""
-    private var lastYouTubeSignalsSignature = ""
     private var youtubeNotificationChildOpen = false
     private var youtubeTabGestureDestination: YouTubeNavigationDestination? = null
     private var youtubeTabGestureGeneration: Long? = null
@@ -403,8 +395,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         supportCurtainReason = "back"
         if (!showInstagramCurtain(bounds, origin)) return false
         instagramCollectionFeedOrigin = null
-        if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-            this, "instagram.collection.back", "precover=$origin")
         scanAfterPrecoverDraw()
         return true
     }
@@ -726,7 +716,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     private var reelsSlipCoverExit = false
     private var lastReelsTabGuardBounds: Rect? = null
     private var reelsTabGuardHoldUntil = 0L
-    private var lastReelsTabGuardLogState: String? = null
     private var directConversationGuardHoldUntil = 0L
     private var directDetailsGuardHoldUntil = 0L
     private val instagramResumeGeometryGate = InstagramResumeGeometryGate()
@@ -770,7 +759,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     }.getOrNull()
 
     /** Debug trace only: last Home tray/header geometry recorded. */
-    private var lastHomeGeometryKey = ""
     /** See [InstagramNotificationViewerProbePolicy]; true so the first scan probes. */
     private var instagramWindowChangedSinceViewerProbe = true
     private var instagramNotificationAttemptStartedAt = 0L
@@ -859,10 +847,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             clearNodeLookupCache()
             youtubeLastScanFinishedAt = SystemClock.uptimeMillis()
             val elapsed = youtubeLastScanFinishedAt - started
-            if (ProtectionFlightRecorder.ENABLED && elapsed >= 40L) {
-                ProtectionFlightRecorder.record(this, "youtube.scan",
-                    "elapsedMs=$elapsed source=$source screen=$youtubeObservedScreen")
-            }
         }
     }
     private fun onYouTubeAllowedBackNavigationDown() {
@@ -1174,8 +1158,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             if (YouTubeSurfacePolicy.suspendForUnreadableFocus(
                     youtubeOverlay.isSystemUiSuspended, youtubeUnreadableForegroundChecks)) {
                 if (!youtubeOverlay.isSystemUiSuspended) {
-                    if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                        this@AntiScrollService, "youtube.foreign-focus", "pkg=unreadable")
                     SupportDiagnostics.record(this@AntiScrollService, SupportEvent.STEPPED_ASIDE,
                         mapOf("app" to "youtube", "why" to "other-app"))
                 }
@@ -1222,14 +1204,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
 
             val activeRoot = rootInActiveWindow
             var activePkg = activeRoot?.packageName?.toString()
-            if (ProtectionFlightRecorder.ENABLED && activePkg == INSTAGRAM_PACKAGE && activeRoot != null) {
-                val rootBounds = Rect().also(activeRoot::getBoundsInScreen)
-                if (!isFullscreenWindow(rootBounds) && rootBounds != lastWindowedInstagramRoot) {
-                    ProtectionFlightRecorder.record(this@AntiScrollService, "instagram.root.windowed",
-                        "root=$rootBounds display=${currentDisplayBounds()}")
-                }
-                lastWindowedInstagramRoot = rootBounds.takeUnless { isFullscreenWindow(it) }
-            }
             if (activePkg == INSTAGRAM_PACKAGE && isTaskSwitcherShowing(activeRoot)) {
                 enterTaskSwitcher(INSTAGRAM_PACKAGE)
                 return
@@ -1245,8 +1219,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 unreadableForegroundChecks =
                     if (focusedApp != null && focusedApp.root == null) unreadableForegroundChecks + 1 else 0
                 if (InstagramSurfacePolicy.isUnreadableForeground(unreadableForegroundChecks)) {
-                    if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                        this@AntiScrollService, "instagram.foreign-focus", "pkg=unreadable")
                     SupportDiagnostics.record(this@AntiScrollService, SupportEvent.STEPPED_ASIDE,
                         mapOf("app" to "instagram", "why" to "other-app"))
                     unreadableForegroundChecks = 0
@@ -1259,8 +1231,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             if (activePkg == INSTAGRAM_PACKAGE) {
                 InstagramSurfacePolicy.foreignFocusedPackage(activePkg, focusedNonOverlayPackage())
                     ?.let { foreign ->
-                        if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                            this@AntiScrollService, "instagram.foreign-focus", "pkg=$foreign")
                         activePkg = foreign
                     }
             }
@@ -1336,15 +1306,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         SupportDiagnostics.record(this, SupportEvent.SERVICE_CONNECTED)
         SupportDiagnostics.recordPreviousExit(this)
         SupportDiagnostics.watchSettings(this)
-        if (ProtectionFlightRecorder.ENABLED) {
-            @Suppress("DEPRECATION")
-            val versionName = runCatching {
-                packageManager.getPackageInfo(packageName, 0).versionName
-            }.getOrNull().orEmpty().ifBlank { "unknown" }
-            ProtectionFlightRecorder.startSession(this, versionName)
-            ProtectionFlightRecorder.record(this, "service.connected",
-                "root=${rootInActiveWindow?.packageName ?: "none"}")
-        }
 
         // Auto-return: the user just flipped the service toggle from Settings. Inside
         // the background-start grace period (~10 s after leaving the app) this launch
@@ -1390,10 +1351,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         try { dispatchAccessibilityEvent(event) } finally {
             clearNodeLookupCache()
             val elapsed = SystemClock.uptimeMillis() - started
-            if (ProtectionFlightRecorder.ENABLED && elapsed >= 24L && event != null) {
-                ProtectionFlightRecorder.record(this, "a11y.slow",
-                    "type=${event.eventType} pkg=${event.packageName} elapsedMs=$elapsed")
-            }
             if (elapsed >= SUPPORT_SLOW_MS && event != null) {
                 SupportDiagnostics.record(this, SupportEvent.SLOW,
                     mapOf("ms" to elapsed, "app" to supportAppName(event.packageName?.toString())))
@@ -1418,35 +1375,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         // not re-mount curtains over the switcher. The return check resumes.
         if (taskSwitcherOwner != null &&
             (reportedPackage == INSTAGRAM_PACKAGE || reportedPackage == YOUTUBE_PACKAGE)) return
-        if (ProtectionFlightRecorder.ENABLED && reportedPackage in setOf(
-                INSTAGRAM_PACKAGE, YOUTUBE_PACKAGE, TIKTOK_PACKAGE, "com.android.systemui")) {
-            val traceNow = SystemClock.uptimeMillis()
-            val highValueEvent = event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
-                traceNow - lastFlightContentEventAt >= 80L
-            if (highValueEvent) {
-                if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
-                    lastFlightContentEventAt = traceNow
-                }
-                val packageKey = when (reportedPackage) {
-                    INSTAGRAM_PACKAGE -> "instagram"
-                    YOUTUBE_PACKAGE -> "youtube"
-                    TIKTOK_PACKAGE -> "tiktok"
-                    else -> "systemui"
-                }
-                ProtectionFlightRecorder.record(this, "a11y.event",
-                    "pkg=$packageKey type=${event.eventType} window=${event.windowId} " +
-                        "ageMs=${(SystemClock.uptimeMillis() - event.eventTime).coerceAtLeast(0L)} " +
-                        "lastPkg=${when (lastPackage) {
-                            INSTAGRAM_PACKAGE -> "instagram"
-                            YOUTUBE_PACKAGE -> "youtube"
-                            TIKTOK_PACKAGE -> "tiktok"
-                            else -> "other"
-                        }} ig=$lastInstagramScreen yt=$youtubeObservedScreen" +
-                        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
-                            " class=${event.className}"
-                        else "")
-            }
-        }
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
             reportedPackage == INSTAGRAM_PACKAGE && event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED &&
             InstagramNotificationShadePolicy.isProtectedFeedOrigin(lastInstagramScreen)) {
@@ -1607,34 +1535,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
 
     private val scanSchedule = InstagramScanSchedule()
     private var lastHeartbeatMs = 0L
-    private var lastFlightContentEventAt = 0L
-    private var lastFlightScanAt = 0L
-    private var lastFlightScanSignature = ""
-    private var lastFlightSignalsSignature = ""
-
-    // Debug only: the visible ids behind each distinct classification, so a
-    // screen in any UI language can be identified from the flight log. Titles
-    // are never written: a chat or profile header shows a person's name.
-    private fun recordInstagramSignals(signals: InstagramUiSignals) {
-        val screen = InstagramProtectionEngine.classify(
-            signals.copy(sourceIds = emptySet(), sourceLabels = emptySet(), sourceTab = null))
-        val signature = "$screen|${signals.ids.sorted().joinToString(",")}"
-        if (signature == lastFlightSignalsSignature) return
-        lastFlightSignalsSignature = signature
-        ProtectionFlightRecorder.record(this, "instagram.signals",
-            "screen=$screen tabs=${signals.selectedTabs} back=${signals.hasBackNavigation} " +
-                "search=${signals.searchFieldFocused} tiles=${signals.idlessMediaTiles}")
-        signals.ids.sorted().joinToString(",").chunked(800).forEach { part ->
-            ProtectionFlightRecorder.record(this, "instagram.signals.ids", part)
-        }
-        // Language audit: the only titles still read are Saved's untranslated
-        // filter labels; flag any decision that would differ without them.
-        // Only the two results are kept, never the titles themselves.
-        val neutral = InstagramProtectionEngine.classify(signals.copy(titles = emptySet(),
-            sourceIds = emptySet(), sourceLabels = emptySet(), sourceTab = null))
-        if (neutral != screen) ProtectionFlightRecorder.record(this, "instagram.textdep",
-            "screen=$screen withoutTitles=$neutral")
-    }
 
     /**
      * One scan asks the same view id up to a dozen times across the fast
@@ -1665,11 +1565,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         val started = SystemClock.uptimeMillis()
         val result = runCatching { root.findAccessibilityNodeInfosByViewId(id) }
             .getOrNull().orEmpty()
-        if (ProtectionFlightRecorder.ENABLED) {
-            val elapsed = SystemClock.uptimeMillis() - started
-            if (elapsed >= 12L) ProtectionFlightRecorder.record(this, "lookup.slow",
-                "id=${id.substringAfter(":id/")} elapsedMs=$elapsed n=${result.size}")
-        }
         if (nodeLookupCache.size >= 96) nodeLookupCache.clear()
         nodeLookupCache[key] = result
         return result
@@ -1749,9 +1644,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                     showInstagramCurtain(
                         calculateExploreBounds(searchRoot, instagramWindowBounds(searchRoot)),
                         InstagramScreen.EXPLORE)
-                    if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                        this, "instagram.search.back",
-                        if (returnedToExplore) "precover=explore-header" else "precover=editor-gone")
                     scanAfterPrecoverDraw()
                 }
             }
@@ -1783,8 +1675,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                         clampCurtainBottomToNavigation(homeRoot, bounds)
                         supportCurtainReason = "back"
                         showInstagramCurtain(bounds, InstagramScreen.HOME_FEED)
-                        if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                            this, "instagram.notifications.back", "precover=home-header")
                         // A scan right away held the main thread ~600 ms before
                         // the curtain's first frame; scan once it has drawn.
                         scanAfterPrecoverDraw()
@@ -1825,9 +1715,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 clearNodeLookupCache()
                 instagramOverlay.hide()
                 mainHandler.postDelayed(instagramTabRecoverCover, InstagramTabReleasePolicy.RECOVER_MS)
-                if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                    this@AntiScrollService, "instagram.tab.release",
-                    "tab=PROFILE afterClickMs=${now - instagramTabReleaseClickAt}")
                 return
             }
             clearNodeLookupCache()
@@ -1855,9 +1742,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             if (focused) {
                 instagramOverlay.hide()
                 queueInstagramScan(0L)
-                if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                    this@AntiScrollService, "instagram.search.release",
-                    "afterClickMs=${now - instagramSearchReleaseClickAt}")
                 return
             }
             if (now - instagramSearchReleaseClickAt < SEARCH_RELEASE_PROBE_MS) {
@@ -1890,8 +1774,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         val retained = lastVerifiedInstagramCurtain?.takeIf { (screen, _) ->
             InstagramSurfacePolicy.needsCurtain(screen) && instagramOverlay.visibleCurtain() == null
         } ?: return
-        if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-            this, "instagram.recover.cover", "screen=${retained.first} reason=tab-release")
         supportCurtainReason = "restore"
         showInstagramCurtain(Rect(retained.second), retained.first)
         queueInstagramScan(0L)
@@ -1928,8 +1810,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         // destination, and the regular scan still covers a real feed.
         if (InstagramSurfacePolicy.isInstagramDialog(
                 igVisible(root, "dialog_container"), igVisible(root, "igds_promo_dialog_headline"))) {
-            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                this@AntiScrollService, "instagram.recover.cover", "deferred=dialog")
             mainHandler.postDelayed(self, DIRECT_RECOVER_DIALOG_RECHECK_MS)
             return
         }
@@ -1942,9 +1822,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             lastInstagramScreen == InstagramScreen.EXPLORE ||
             lastInstagramScreen == InstagramScreen.UNKNOWN
         if (retained != null && homeVerified) {
-            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                this@AntiScrollService, "instagram.recover.cover",
-                "screen=${retained.first} directWindowId=$directNavigationSourceWindowId")
             supportCurtainReason = "restore"
             showInstagramCurtain(Rect(retained.second), retained.first)
         }
@@ -2002,20 +1879,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             // the state machine reports the Story only once, on entry.
             if (lastInstagramScreen == InstagramScreen.STORY) {
                 instagramStoryReelIntentUntil = SystemClock.uptimeMillis() + STORY_REEL_INTENT_MS
-            }
-            if (ProtectionFlightRecorder.ENABLED) {
-                val curtain = instagramOverlay.visibleCurtain()
-                val signature = "$lastInstagramScreen/$currentInstagramWindowId/" +
-                    "${curtain?.first ?: "none"}/${curtain?.second ?: "none"}"
-                val traceNow = SystemClock.uptimeMillis()
-                if (elapsed >= 24L || signature != lastFlightScanSignature ||
-                    traceNow - lastFlightScanAt >= 500L) {
-                    lastFlightScanAt = traceNow
-                    lastFlightScanSignature = signature
-                    ProtectionFlightRecorder.record(this, "instagram.scan",
-                        "elapsedMs=$elapsed state=$lastInstagramScreen window=$currentInstagramWindowId " +
-                            "curtain=${curtain?.first ?: "none"} bounds=${curtain?.second ?: "none"}")
-                }
             }
             if (elapsed > 100L) Log.w(TAG, "IG_SLOW_SCAN elapsedMs=$elapsed")
         }
@@ -2171,7 +2034,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
      * instead of flashing the whole body.
      */
     private var profileWatchedLastDirection = 0
-    private var profileWatchTick = 0
 
     /**
      * Strict-profile geometry watch.
@@ -2239,8 +2101,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 if (instagramOverlay.visibleProfileBounds() != null) {
                     instagramOverlay.hide()
                     instagramOverlay.updateEntryGuards(emptyList(), isEnglish())
-                    if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                        this@AntiScrollService, "profile.watch", "decision=layer-yield")
                 }
                 profileWatchedCoverTop = Int.MIN_VALUE
                 profileWatchedFullCover = false
@@ -2279,8 +2139,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 // to the last measured row position.
                 profileWatchedFullCover = false
                 mountAt(profileWatchedCoverTop)
-                if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                    this@AntiScrollService, "profile.watch", "decision=cap-release top=$profileWatchedCoverTop")
                 profileWatchedStableSamples = 0
             }
             when {
@@ -2293,9 +2151,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                         if (instagramOverlay.visibleProfileBounds() != null) {
                             instagramOverlay.hide()
                             instagramOverlay.updateEntryGuards(emptyList(), isEnglish())
-                            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                                this@AntiScrollService, "profile.watch",
-                                "decision=shell-absent-yield")
                         }
                         profileWatchedCoverTop = Int.MIN_VALUE
                         profileWatchedFullCover = false
@@ -2314,9 +2169,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                                 // anchor gone: content is climbing above the
                                 // mounted edge. Hold the whole body until the
                                 // anchor publishes again (bounded by the cap).
-                                if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                                    this@AntiScrollService, "profile.watch",
-                                    "decision=anchor-lost-hold mounted=${mounted.top} dir=$profileWatchedLastDirection")
                                 profileWatchedFullCover = true
                                 profileWatchedFullCoverStartedAt = now
                                 profileScrollCover.reset()
@@ -2324,9 +2176,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                             } else if (profileWatchedLastDirection > 0 && profileWatchedCoverTop != null) {
                                 // Expansion moved content away: keep the last
                                 // verified cover position, no flash.
-                                if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                                    this@AntiScrollService, "profile.watch",
-                                    "decision=anchor-lost-keep top=$profileWatchedCoverTop dir=$profileWatchedLastDirection")
                                 mountAt(profileWatchedCoverTop)
                             } else if (mounted == null) {
                                 // Nothing mounted and unknown direction.
@@ -2337,8 +2186,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 }
                 profileWatchedCoverTop == null || profileWatchedCoverTop == Int.MIN_VALUE -> {
                     // First observation after arming: anchor only.
-                    if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                        this@AntiScrollService, "profile.watch", "decision=anchor top=$coverTop")
                     profileWatchedCoverTop = coverTop
                     profileWatchedLastChangeAt = now
                     // A dropped curtain must not wait for the next move.
@@ -2361,21 +2208,15 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                         profileWatchedLastChangeAt = now
                         val mounted = instagramOverlay.visibleProfileBounds()
                         if (profileWatchedFullCover) {
-                            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                                this@AntiScrollService, "profile.watch", "decision=release top=$coverTop samples=$profileWatchedStableSamples")
                             profileWatchedFullCover = false
                             mountAt(coverTop)
                         } else if (mounted == null ||
                             mounted.top != coverTop.coerceIn(floor, bottom - 1)) {
-                            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                                this@AntiScrollService, "profile.watch", "decision=drift-fix top=$coverTop mounted=${mounted?.top}")
                             mountAt(coverTop)
                         }
                     }
                 }
                 coverTop > profileWatchedCoverTop!! -> {
-                    if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                        this@AntiScrollService, "profile.watch", "decision=follow-down top=$coverTop prev=$profileWatchedCoverTop")
                     profileWatchedFullCover = false
                     mountAt(coverTop)
                     profileWatchedCoverTop = coverTop
@@ -2385,8 +2226,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 }
                 else -> {
                     val previous = profileWatchedCoverTop
-                    if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                        this@AntiScrollService, "profile.watch", "decision=cover-up top=$coverTop prev=$previous")
                     profileWatchedCoverTop = coverTop
                     profileWatchedStableSamples = 0
                     profileWatchedLastChangeAt = now
@@ -2412,13 +2251,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 }
             }
             mainHandler.postDelayed(this, nextProfileWatchDelay())
-            if (ProtectionFlightRecorder.ENABLED) {
-                profileWatchTick++
-                if (profileWatchTick % 8 == 0) ProtectionFlightRecorder.record(
-                    this@AntiScrollService, "profile.watch.tick",
-                    "screen=$lastInstagramScreen top=$coverTop watched=$profileWatchedCoverTop " +
-                        "active=${profileGeometryWatchActive} full=$profileWatchedFullCover")
-            }
         }
     }
 
@@ -2574,8 +2406,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             // A link tapped in another app (browser, chat) opens Instagram's
             // URL handler activity: the Reel that follows was chosen on purpose.
             instagramLinkReelIntentUntil = eventNow + LINK_REEL_INTENT_MS
-            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                "instagram.link.intent", "class=${event.className}")
         }
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED ||
             event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
@@ -2717,12 +2547,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 instagramBalancedProfileReelIntentWindowId = event.windowId
                 instagramBalancedProfileReelIntentUntil = eventNow + 1_500L
                 Log.d(TAG, "IG_BALANCED_PROFILE_REEL_INTENT window=${event.windowId}")
-                if (ProtectionFlightRecorder.ENABLED) {
-                    val chain = ancestorIds(event.source, 24)
-                    ProtectionFlightRecorder.record(this, "instagram.profile.reel-tap",
-                        "grid=${InstagramBalancedReelIngressPolicy.isProfileGridTap(chain)} " +
-                            "chain=${chain.joinToString(">")}")
-                }
             } else if (lastInstagramScreen == InstagramScreen.REELS && instagramReelsSession.watching &&
                 event.windowId != instagramReelsVerifiedWindowId &&
                 eventNow - event.eventTime in
@@ -3146,8 +2970,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 dialogContainerVisible = igVisible(root, "dialog_container"),
                 promoHeadlineVisible = false)) {
             if (instagramOverlay.hasVisibleWindows) {
-                if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                    this, "instagram.dialog", "released window=${root.windowId}")
                 SupportDiagnostics.record(this, SupportEvent.STEPPED_ASIDE,
                     mapOf("app" to "instagram", "why" to "popup"))
                 instagramOverlay.updateEntryGuards(emptyList(), isEnglish())
@@ -3721,7 +3543,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             return
         }
         instagramFeedSnapshotYields = 0
-        if (ProtectionFlightRecorder.ENABLED) recordInstagramSignals(signals)
         val retainedCurtain = instagramOverlay.visibleCurtain()
         val profileSideSurface = InstagramProfileSurfacePolicy.hasAllowedLayer(
             signals.ids, signals.titles)
@@ -3819,8 +3640,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                     instagramBalancedNotificationPostWatching = true
                     InstagramScreen.COMMENTS_OR_DETAIL
                 } else lastInstagramScreen
-                if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                    "instagram.notification.item", "kept=$kept from=$lastInstagramScreen classified=$classifiedScreen")
                 kept
             }
             classifiedScreen == InstagramScreen.REELS && keepVerifiedHome -> {
@@ -3910,9 +3729,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                         verifiedWindowId = instagramStateMachine.currentWindowId,
                         tabBarVisible = igVisible(root, "tab_bar"),
                         windowCoversScreen = isFullscreenWindow(Rect().also(root::getBoundsInScreen)))) {
-                    if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                        "instagram.unknown-window", "released window=${root.windowId} " +
-                            "verified=${instagramStateMachine.currentWindowId} screen=$lastInstagramScreen")
                     SupportDiagnostics.record(this, SupportEvent.STEPPED_ASIDE,
                         mapOf("app" to "instagram", "why" to "page"))
                     instagramOverlay.updateEntryGuards(emptyList(), isEnglish())
@@ -4076,8 +3892,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         // Touch-first: the Explore surface returns with the tab bar already
         // blocked, so the immediate tab spam after touching Back cannot slip.
         premountReelsTabGuard()
-        if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-            this, "instagram.search.back", "precover=mounted")
         instagramOverlay.afterCurtainDraw {
             val current = rootInActiveWindow ?: return@afterCurtainDraw
             if (current.packageName?.toString() != INSTAGRAM_PACKAGE) return@afterCurtainDraw
@@ -4221,15 +4035,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             guard = null
             state = "retired"
         }
-        if (ProtectionFlightRecorder.ENABLED) {
-            val key = "$state:${guard?.toShortString()}"
-            if (key != lastReelsTabGuardLogState) {
-                lastReelsTabGuardLogState = key
-                ProtectionFlightRecorder.record(this, "instagram.reels.guard",
-                    "state=$state bounds=${guard?.toShortString() ?: "none"} " +
-                        "last=$lastInstagramScreen")
-            }
-        }
         instagramOverlay.updateReelsTabGuard(guard)
     }
 
@@ -4256,8 +4061,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         instagramOverlay.showReelsSlipCover(currentDisplayBounds())
         reelsSlipCoverExit = false
         reelsSlipCoverUntil = SystemClock.uptimeMillis() + 1_200L
-        if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-            this, "instagram.reels.slip", "cover=armed")
     }
 
     private fun applyStrictProfileCurtain(root: AccessibilityNodeInfo, window: Rect, bounds: Rect) {
@@ -4786,8 +4589,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                     recordIntervention(INSTAGRAM_PACKAGE, System.currentTimeMillis())
                 }
                 Log.d(TAG, "IG_STORY_FAST_EXIT accepted=$accepted window=${event.windowId}")
-                if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-                    this, "instagram.story.fast-exit", "accepted=$accepted window=${event.windowId}")
                 // The regular classifier still verifies the return (and exits a
                 // Story that survived Back) once the modal window settles.
                 queueInstagramScan(250L)
@@ -4818,8 +4619,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         directModalCoverExiting = false
         mainHandler.removeCallbacks(directModalCoverTimeout)
         mainHandler.postDelayed(directModalCoverTimeout, DIRECT_MODAL_COVER_MAX_MS)
-        if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-            this, "instagram.dm.modal-cover", "armed window=$windowId")
     }
 
     private fun observeDirectModalCover(screen: InstagramScreen, windowId: Int) {
@@ -4844,8 +4643,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         directModalCoverExiting = false
         mainHandler.removeCallbacks(directModalCoverTimeout)
         instagramOverlay.hideReelsSlipCover()
-        if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-            this, "instagram.dm.modal-cover", "released reason=$reason")
     }
 
     private fun instagramStoriesBlocked(): Boolean =
@@ -4935,9 +4732,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 viewerWindowId = root.windowId, verifiedWindowId = instagramReelsVerifiedWindowId,
                 rebindAllowed = rebind)) {
             if (root.windowId != instagramReelsVerifiedWindowId) {
-                if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                    "instagram.balanced.reel",
-                    "rebound from=$instagramReelsVerifiedWindowId to=${root.windowId}")
                 instagramReelsVerifiedWindowId = root.windowId
                 instagramReelWindowRebindUntil = 0L
                 // The next-video gate matches pager events against the state
@@ -4947,9 +4741,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 // Back from a viewer that was blocked on top (an audio-page
                 // Reel): the state machine still points at that window, so
                 // the next-video gate would skip every pager event here.
-                if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                    "instagram.balanced.reel", "resumed from=${instagramStateMachine.currentWindowId} " +
-                        "to=${root.windowId}")
                 observeInstagramScreen(InstagramScreen.REELS, root.windowId)
             }
             return true
@@ -4963,14 +4754,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 bottomSheetVisible = igVisible(root, "bottom_sheet_container") ||
                     igVisible(root, "layout_container_bottom_sheet"),
                 ownPagerVisible = InstagramReelsIdentity.pagerIds.any { igVisible(root, it) })) {
-            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                "instagram.balanced.reel", "sheet-over verified=$instagramReelsVerifiedWindowId " +
-                    "viewer=${root.windowId}")
             return true
-        }
-        if (instagramReelsSession.watching && ProtectionFlightRecorder.ENABLED) {
-            ProtectionFlightRecorder.record(this, "instagram.balanced.reel",
-                "other-viewer verified=$instagramReelsVerifiedWindowId viewer=${root.windowId}")
         }
         val shadeOrigin = if (instagramReelShadeHold.isHeld && mode == ProtectionMode.BALANCED) {
             instagramReelShadeHold.take(root.windowId, SystemClock.uptimeMillis())
@@ -4990,8 +4774,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             return false
         }
         if (instagramStoriesBlocked() || hasFastMainReelsTabDestination(root)) {
-            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                "instagram.balanced.reel", "denied=main-reels-tab last=$lastInstagramScreen")
             if (!instagramStoriesBlocked()) SupportDiagnostics.record(this, SupportEvent.INSTAGRAM_REEL_DENIED,
                 mapOf("reason" to "main-reels-tab", "from" to lastInstagramScreen))
             return false
@@ -5033,11 +4815,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             linkIntentPending = linkIntentPending
         )
         if (ingress == InstagramBalancedReelIngress.NONE) {
-            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                "instagram.balanced.reel", "denied=no-ingress last=$lastInstagramScreen " +
-                    "tabBar=$tabBarVisible selectedTab=$selectedTab back=${hasFastActionBarBack(root)} " +
-                    "startBack=${hasReelViewerStartBack(root)} " +
-                    "viewer=${root.windowId} intent=$instagramBalancedProfileReelIntentWindowId")
             SupportDiagnostics.record(this, SupportEvent.INSTAGRAM_REEL_DENIED, mapOf(
                 "reason" to "no-ingress", "from" to ingressOrigin, "tabbar" to tabBarVisible,
                 "back" to (hasFastActionBarBack(root) || hasReelViewerStartBack(root)),
@@ -5072,16 +4849,12 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         Log.d(TAG, "IG_BALANCED_REEL_ALLOWED ingress=${ingress ?: "return"}")
         SupportDiagnostics.record(this, SupportEvent.INSTAGRAM_REEL_ALLOWED,
             mapOf("via" to (ingress?.name ?: "return"), "from" to (shadeOrigin ?: ingressOrigin)))
-        if (shadeOrigin != null && ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(
-            this, "instagram.balanced.reel", "restored=return origin=$shadeOrigin")
         observeInstagramScreen(InstagramScreen.REELS, root.windowId)
         return true
     }
 
     private fun handleBalancedInstagramReelScroll(event: AccessibilityEvent): Boolean {
         if (instagramStoriesBlocked() || !instagramReelsSession.watching) {
-            if (ProtectionFlightRecorder.ENABLED && !instagramStoriesBlocked()) ProtectionFlightRecorder.record(this,
-                "instagram.balanced.reel.scroll", "skipped=no-session last=$lastInstagramScreen")
             return false
         }
         val started = SystemClock.uptimeMillis()
@@ -5095,10 +4868,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             // here would have been skipped (endless scrolling).
             !InstagramReelsIdentity.isCurrentSessionEvent(allowedReelWindowId(),
                 event.windowId, root.windowId, event.eventTime, instagramReelsVerifiedAt, started)) {
-            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                "instagram.balanced.reel.scroll", "skipped=session-mismatch last=$lastInstagramScreen " +
-                    "state=${instagramStateMachine.currentWindowId} event=${event.windowId} root=${root.windowId} " +
-                    "eventAt=${event.eventTime} verifiedAt=$instagramReelsVerifiedAt")
             return false
         }
         val ids = linkedSetOf<String>()
@@ -5119,9 +4888,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             (InstagramReelsIdentity.isSavedCollectionListPath(ids) ||
                 hasFastSavedCollectionReelList(root))
         if (!savedCollectionListScroll && !InstagramReelsIdentity.isVideoPagerPath(ids)) {
-            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                "instagram.balanced.reel.scroll", "skipped=not-pager origin=$instagramBalancedReelOrigin " +
-                    "class=${event.className} ids=${ids.joinToString(",")}")
             return false
         }
         if (instagramReelsMotionGeneration != instagramReelsSession.generation) {
@@ -6256,122 +6022,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             }
             .distinctBy { "${it.left}:${it.top}:${it.right}:${it.bottom}" }
 
-    private fun directReelLabelTargets(root: AccessibilityNodeInfo, viewport: Rect): List<Rect> {
-        val evidence = mutableListOf<AccessibilityNodeInfo>()
-        for (query in listOf("Reels Videosu", "Reels video", "instagram.com/reel")) {
-            evidence += root.findAccessibilityNodeInfosByText(query)
-                .filter { it.isVisibleToUser }
-                .take(32)
-        }
-        evidence += root.findAccessibilityNodeInfosByViewId(
-            "$INSTAGRAM_PACKAGE:id/direct_reel_share_legibility_gradient_footer")
-            .filter { it.isVisibleToUser }
-            .take(32)
-        return evidence.mapNotNull { directReelCardBounds(it, viewport) }.distinct()
-    }
-
-    private fun directReelCardBounds(node: AccessibilityNodeInfo, viewport: Rect): Rect? {
-        var current: AccessibilityNodeInfo? = node
-        var best: Rect? = null
-        repeat(7) {
-            val candidate = current ?: return@repeat
-            val id = compactId(candidate.viewIdResourceName)
-            if (id in setOf("message_list", "message_content", "direct_thread_content_below_action_bar")) {
-                return best
-            }
-            val bounds = Rect().also(candidate::getBoundsInScreen)
-            if (bounds.intersect(viewport) && bounds.width() >= dp(48) && bounds.height() >= dp(48) &&
-                bounds.width() <= viewport.width() * 9 / 10 &&
-                bounds.height() <= viewport.height() * 3 / 4) {
-                best = bounds
-            }
-            current = candidate.parent
-        }
-        return best
-    }
-
     /*
-    private fun directSharedMediaCardBounds(
-        root: AccessibilityNodeInfo,
-        viewport: Rect
-    ): List<Rect> {
-        val results = mutableListOf<Rect>()
-        // Older Instagram layouts expose shared photos/Reels through the
-        // stable media_container id even when the outer message row is not
-        // clickable in the accessibility tree.
-        val mediaNodes = root.findAccessibilityNodeInfosByViewId(
-            "$INSTAGRAM_PACKAGE:id/media_container"
-        ).take(32)
-        val messageLists = root.findAccessibilityNodeInfosByViewId(
-            "$INSTAGRAM_PACKAGE:id/message_list"
-        )
-        mediaNodes.forEach { node ->
-            val bounds = Rect().also(node::getBoundsInScreen)
-            if (bounds.intersect(viewport) && bounds.width() >= dp(100) &&
-                bounds.height() >= dp(100)) results.add(bounds)
-        }
-        val pending = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
-        val traversalRoot = messageLists.firstOrNull() ?: root
-        pending.add(traversalRoot to 0)
-        var visited = 0
-        while (pending.isNotEmpty() && visited++ < 700) {
-            val (node, depth) = pending.removeFirst()
-            val rawBounds = Rect().also(node::getBoundsInScreen)
-            val isMediaSizedRow = rawBounds.width() >= viewport.width() * 2 / 3 &&
-                rawBounds.height() >= dp(260) &&
-                rawBounds.height() <= viewport.height() * 3 / 4
-            if (isMediaSizedRow) {
-                val bounds = Rect(rawBounds)
-                if (!bounds.intersect(viewport)) {
-                    if (depth < 8) {
-                        for (index in 0 until minOf(node.childCount, 24)) {
-                            node.getChild(index)?.let { pending.add(it to depth + 1) }
-                        }
-                    }
-                    continue
-                }
-                var best: Rect? = null
-                val descendants = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
-                descendants.add(node to 0)
-                var descendantCount = 0
-                while (descendants.isNotEmpty() && descendantCount++ < 180) {
-                    val (child, childDepth) = descendants.removeFirst()
-                    val childBounds = Rect().also(child::getBoundsInScreen)
-                    val betterThanBest = best?.let {
-                        childBounds.width() * childBounds.height() >
-                            it.width() * it.height()
-                    } ?: true
-                    if (childDepth > 0 &&
-                        childBounds.intersect(viewport) &&
-                        childBounds.width() >= dp(120) && childBounds.height() >= dp(120) &&
-                        childBounds.width() <= viewport.width() * 9 / 10 &&
-                        betterThanBest) {
-                        best = childBounds
-                    }
-                    if (childDepth < 4) {
-                        for (index in 0 until minOf(child.childCount, 24)) {
-                            child.getChild(index)?.let { descendants.add(it to childDepth + 1) }
-                        }
-                    }
-                }
-                val card = best ?: bounds.takeIf { it.width() <= viewport.width() * 9 / 10 }
-                if (card != null && !card.isEmpty && card.intersect(viewport)) {
-                    // In Strict mode every point on a shared-media card must
-                    // be blocked.  The overlay replays vertical drags through
-                    // AccessibilityService after deciding they are movement,
-                    // so the full card can be protected without reopening the
-                    // Reel viewer (or allowing a one-frame black flash).
-                    results.add(card)
-                }
-            }
-            if (depth < 8) {
-                for (index in 0 until minOf(node.childCount, 24)) {
-                    node.getChild(index)?.let { pending.add(it to depth + 1) }
-                }
-            }
-        }
-        return results.distinct()
-    }
     */
 
     private fun exitBlockedViewer(
@@ -6749,18 +6400,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     }
 
     private fun handleTikTok(event: AccessibilityEvent) {
-        if (ProtectionFlightRecorder.ENABLED && event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            val path = sourcePathIds(event.source, 6).joinToString(">")
-            val bounds = Rect().also { event.source?.getBoundsInScreen(it) }
-            // Scroll deltas exist from Android 9; minSdk is 8.0.
-            val deltas = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                "dx=${event.scrollDeltaX} dy=${event.scrollDeltaY}"
-            } else "dx=? dy=?"
-            ProtectionFlightRecorder.record(this, "tiktok.scroll",
-                "class=${event.className} path=$path bounds=$bounds $deltas " +
-                    "from=${event.fromIndex} to=${event.toIndex} " +
-                    "count=${event.itemCount} direction=${scrollDirection(event)}")
-        }
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_CLICKED -> maybeSnapBackFromBlockedTopTab(force = true)
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
@@ -6937,11 +6576,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 node.getChild(index)?.let(pending::addLast)
             }
         }
-        if (ProtectionFlightRecorder.ENABLED) {
-            val elapsed = SystemClock.uptimeMillis() - started
-            if (elapsed >= 24L) ProtectionFlightRecorder.record(this, "tiktok.layout",
-                "visited=$visited elapsedMs=$elapsed pager=$feedPagerVisible bar=$bottomBarSeen tabs=${tabs.size}")
-        }
         return TikTokLayout(feedPagerVisible, homeTabSelected, tabs, selected)
     }
 
@@ -6972,8 +6606,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         if (youtubeCurtainState.pendingDestination == YouTubeCurtainScreen.HOME) return
         youtubeCurtainState.request(YouTubeCurtainScreen.HOME, now)
         youtubeOverlay.showCurtain(null, youtubeCurtainState.currentSurface, isEnglish(), preserveBounds = true)
-        if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-            "youtube.feed.pager", "covered from=SUBSCRIPTIONS")
         queueYouTubeSurfaceScan(0L)
     }
 
@@ -7058,15 +6690,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         val visiblePagerRow = if (isScrollEvent && sourceIsShortsPager && source != null &&
             (direction == ScrollDirection.UNDEFINED || direction == ScrollDirection.NONE)
         ) youtubeShortsPagerRow(source) else null
-        if (ProtectionFlightRecorder.ENABLED && isScrollEvent) {
-            val deltas = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                "dx=${event.scrollDeltaX} dy=${event.scrollDeltaY}"
-            } else "dx=? dy=?"
-            ProtectionFlightRecorder.record(this, "youtube.shorts.scroll",
-                "path=${sourcePath.take(2).joinToString(">")} $deltas from=${event.fromIndex} " +
-                    "to=${event.toIndex} direction=$direction row=$visiblePagerRow " +
-                    "session=${youtubeShortsSession.state}")
-        }
         val feedTabEntry = isClickEvent && YouTubeShortsPolicy.shouldBlockEntry(
             ProtectionMode.BALANCED,
             youtubeNavigationIntent(source) == YouTubeNavigationDestination.SHORTS
@@ -7574,15 +7197,9 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     ): YouTubeFeedTabsSnapshot? {
         // A channel page's strip sits under Back and the channel name.
         val backPresent = toolbar.backNode != null || toolbar.loadingBackPresent || toolbar.titled
-        if (backPresent && !ProtectionFlightRecorder.ENABLED) return null
+        if (backPresent) return null
         val strip = cachedNodeLookup(root, "$YOUTUBE_PACKAGE:id/tabs_bar_view")
             .firstOrNull { it.isVisibleToUser } ?: return null
-        if (backPresent) {
-            ProtectionFlightRecorder.record(this, "youtube.feed.strip",
-                "rejected back=${toolbar.backNode != null} loadingBack=${toolbar.loadingBackPresent} " +
-                    "titled=${toolbar.titled}")
-            return null
-        }
         val bounds = Rect().also(strip::getBoundsInScreen)
         // The strip starts at most one toolbar height below the status bar.
         // While the toolbar slides back in its reported bounds lag the strip
@@ -7594,9 +7211,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 window.left, window.right, window.height(), topLimit,
                 backPresent = false, selectedDestination = selectedDestination
             )) {
-            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                "youtube.feed.strip", "rejected strip=$bounds toolbar=${toolbar.bounds} " +
-                    "limit=$topLimit selected=$selectedDestination")
             return null
         }
         // The tabs are siblings, so breadth-first order is their layout order.
@@ -7720,17 +7334,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             navigation.selectedDestination, homeToolbar, profileVisible,
             search, notifications, otherAllowed, shorts, feedTabs?.selected
         )
-        if (ProtectionFlightRecorder.ENABLED) {
-            val signature = "$screen|$search|$notifications|$otherAllowed|$homeToolbar|" +
-                "${navigation.selectedDestination}|${feedTabs?.selected}|${feedTabs?.bounds}"
-            if (signature != lastYouTubeSignalsSignature) {
-                lastYouTubeSignalsSignature = signature
-                ProtectionFlightRecorder.record(this, "youtube.signals",
-                    "screen=$screen search=$search notif=$notifications other=$otherAllowed " +
-                        "home=$homeToolbar selected=${navigation.selectedDestination} " +
-                        "shorts=$shorts feedTab=${feedTabs?.selected} strip=${feedTabs?.bounds}")
-            }
-        }
         val toolbar = toolbarSnapshot.bounds
         val viewport = YouTubeFeedGeometry.calculateFeedViewport(
             window, statusBarInset(), toolbar?.bottom, null,
@@ -7835,23 +7438,14 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             // Step aside like for the notification shade: the pop-up is modal,
             // the dimmed feed behind it cannot be scrolled, and its own
             // dismissal brings YouTube's main window back into focus.
-            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                "youtube.popup", "suspended window=${root.windowId}")
             SupportDiagnostics.record(this, SupportEvent.STEPPED_ASIDE,
                 mapOf("app" to "youtube", "why" to "popup"))
             youtubeOverlay.setSystemUiSuspended(true)
             scheduleYouTubeOverlayForegroundCheck()
             return
         }
-        val collectStarted = SystemClock.uptimeMillis()
         val signals = collectYouTubeCurtainSignals(root)
-        val applyStarted = SystemClock.uptimeMillis()
         applyYouTubeSurfaceProtection(signals)
-        if (ProtectionFlightRecorder.ENABLED) {
-            val done = SystemClock.uptimeMillis()
-            if (done - collectStarted >= 40L) ProtectionFlightRecorder.record(this, "youtube.scan.split",
-                "collectMs=${applyStarted - collectStarted} applyMs=${done - applyStarted}")
-        }
         if (ProtectionPreferences.getMode(this, ProtectedApp.YOUTUBE) == ProtectionMode.STRICT) return
         val decision = youtubeShortsSession.observe(
             YouTubeShortsObservation(
@@ -7971,20 +7565,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             youtubeCurtainState.clear()
         }
         val surface = youtubeCurtainState.observe(signals.screen, now, signals.selectedDestination)
-        if (ProtectionFlightRecorder.ENABLED) {
-            val signature = "${youtubeCurtainState.pendingDestination}|" +
-                "${youtubeCurtainState.currentSurface}|${youtubeCurtainState.isPending}|" +
-                "${signals.allowedBackBounds}|$youtubeAllowedReturnSurface"
-            if (signature != lastYouTubeCurtainStateSignature) {
-                lastYouTubeCurtainStateSignature = signature
-                ProtectionFlightRecorder.record(this, "youtube.curtain.state",
-                    "pending=${youtubeCurtainState.pendingDestination} " +
-                        "surface=${youtubeCurtainState.currentSurface} screen=${signals.screen} " +
-                        "selected=${signals.selectedDestination} " +
-                        "outgoing=${youtubeCurtainState.lastRequestOutgoingScreen} " +
-                        "back=${signals.allowedBackBounds} returnTo=$youtubeAllowedReturnSurface")
-            }
-        }
         if (signals.screen != YouTubeCurtainScreen.UNKNOWN) youtubeLastVerifiedScreen = signals.screen
         when (signals.screen) {
             YouTubeCurtainScreen.NOTIFICATIONS -> youtubeNotificationsVisit = true
@@ -8177,9 +7757,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             .firstOrNull { it.isVisibleToUser && it.isScrollable } ?: return
         youtubeBarsRestoredAt = now
         val restored = feed.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
-        if (ProtectionFlightRecorder.ENABLED) {
-            ProtectionFlightRecorder.record(this, "youtube.bars.restore", "accepted=$restored")
-        }
     }
 
     private fun currentYouTubeRoot(): AccessibilityNodeInfo? {
@@ -8345,7 +7922,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     /** The protected app whose curtains were removed for the task switcher. */
     private var taskSwitcherOwner: String? = null
     /** Debug flight log: the last pop-up/split Instagram root, logged once per change. */
-    private var lastWindowedInstagramRoot: Rect? = null
 
     /** The window covers the display from its top-left corner (not a pop-up). */
     private fun isFullscreenWindow(bounds: Rect): Boolean {
@@ -8369,9 +7945,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     }
 
     private fun enterTaskSwitcher(owner: String) {
-        if (ProtectionFlightRecorder.ENABLED) {
-            ProtectionFlightRecorder.record(this, "task.switcher", "enter owner=$owner")
-        }
         taskSwitcherOwner = owner
         SupportDiagnostics.record(this, SupportEvent.RECENTS_OPENED,
             mapOf("app" to supportAppName(owner)))
@@ -8405,10 +7978,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 return
             }
             taskSwitcherOwner = null
-            if (ProtectionFlightRecorder.ENABLED) {
-                ProtectionFlightRecorder.record(this@AntiScrollService, "task.switcher",
-                    "leave owner=$owner active=$activePkg")
-            }
             SupportDiagnostics.record(this@AntiScrollService, SupportEvent.RECENTS_CLOSED,
                 mapOf("app" to supportAppName(owner), "back" to (activePkg == owner)))
             // Another app: its own events route normally from here.
@@ -9960,14 +9529,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         val anchor = stories?.let {
             InstagramHomeGeometry.storiesAnchor(it.top, it.bottom, header?.bottom)
         }
-        if (ProtectionFlightRecorder.ENABLED && stories != null) {
-            val key = "${stories.top}/${stories.bottom}/${header?.bottom}"
-            if (key != lastHomeGeometryKey) {
-                lastHomeGeometryKey = key
-                ProtectionFlightRecorder.record(this, "instagram.home.geometry",
-                    "tray=${stories.top}-${stories.bottom} header=${header?.bottom} anchor=$anchor")
-            }
-        }
         val bounds = contentBounds(root, displayBounds, anchor, home = true,
             knownHeader = header, headerKnown = true)
         if (SystemClock.uptimeMillis() < scrollCoverUntil && instagramOverlay.visibleHomeBounds() != null) {
@@ -10169,8 +9730,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 .firstNotNullOfOrNull { InstagramSideNavigation.rail(it, windowSample, dp(8)) }
         }
         instagramSideRailProbe.store(root.windowId, window.width(), window.height(), rail, now)
-        if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this, "instagram.rail.probe",
-            "window=${root.windowId} size=${window.width()}x${window.height()} rail=$rail")
         return rail?.let { Rect(it.left, it.top, it.right, it.bottom) }
     }
 
@@ -10204,8 +9763,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         }
         val accepted = target?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
         Log.d(TAG, "IG_PROFILE_EXPAND target=${compactId(target?.viewIdResourceName)} accepted=$accepted")
-        if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this, "instagram.profile.expand",
-            "target=${compactId(target?.viewIdResourceName)} accepted=$accepted")
         kickProfileGeometryWatch()
         queueInstagramScan(0L)
     }
@@ -10502,8 +10059,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                     mode = ProtectionPreferences.getMode(this, ProtectedApp.INSTAGRAM))) {
                 instagramReelShadeHold.hold(viewerWindowId, instagramBalancedReelOrigin,
                     SystemClock.uptimeMillis())
-                if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                    "instagram.balanced.reel", "held=side-trip to=$screen window=$viewerWindowId")
             }
             instagramReelsSession.observe(ProtectionPreferences.getMode(this, ProtectedApp.INSTAGRAM),
                 viewerVisible = false, verifiedOutside = true)
@@ -10570,11 +10125,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         if (decision.changed) {
             Log.d(TAG, "IG_V2_STATE $previous -> ${decision.screen} " +
                 "window=$windowId revision=${decision.revision} action=${decision.action}")
-            if (ProtectionFlightRecorder.ENABLED) {
-                ProtectionFlightRecorder.record(this, "instagram.state",
-                    "from=$previous to=${decision.screen} window=$windowId " +
-                        "revision=${decision.revision} action=${decision.action}")
-            }
             SupportDiagnostics.record(this, SupportEvent.INSTAGRAM_SCREEN,
                 mapOf("from" to previous, "to" to decision.screen, "action" to decision.action))
         }
@@ -10679,10 +10229,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             clearNodeLookupCache()
             if (!plainHome) return
             instagramOpenInMessagesArmedAt = 0L
-            if (ProtectionFlightRecorder.ENABLED) {
-                ProtectionFlightRecorder.record(this@AntiScrollService, "instagram.open-messages",
-                    "quick afterEntryMs=${SystemClock.uptimeMillis() - armedAt}")
-            }
             openInstagramMessages.run()
         }
     }
@@ -10693,9 +10239,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         if (!ProtectionPreferences.isEnabled(this, ProtectedApp.INSTAGRAM)) return@Runnable
         // The same id in the bottom bar and in the large-screen side rail.
         val opened = performInstagramTabAction(root, "direct_tab")
-        if (ProtectionFlightRecorder.ENABLED) {
-            ProtectionFlightRecorder.record(this, "instagram.open-messages", "ok=$opened")
-        }
         SupportDiagnostics.record(this, SupportEvent.INSTAGRAM_OPENED_MESSAGES, mapOf("ok" to opened))
         if (opened) {
             instagramMessagesProbeStartedAt = SystemClock.uptimeMillis()
@@ -10772,10 +10315,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 instagramOverlay.hide()
                 observeInstagramScreen(InstagramScreen.DIRECT_MESSAGES, root.windowId)
                 clearNodeLookupCache()
-                if (ProtectionFlightRecorder.ENABLED) {
-                    ProtectionFlightRecorder.record(this@AntiScrollService,
-                        "instagram.open-messages", "released afterMs=$elapsed")
-                }
                 return
             }
             // Not (or no longer) the settled inbox: start over.
@@ -10822,8 +10361,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             // reports its nodes at that size. A curtain laid out there stays
             // card-sized after returning (Pixel 11 Pro ticket). Wait until the
             // window is full size again; the foreground check handles Recents.
-            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                "instagram.curtain.reject", "screen=$screen bounds=$bounds reason=scaled-task")
             scheduleOverlayForegroundCheck()
             return false
         }
@@ -10835,18 +10372,10 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 SystemClock.uptimeMillis() < instagramTabReleaseUntil)) {
             // Every other show path (fast probes, reader fallbacks) obeys the
             // profile-tab release too; the recover runnable clears it first.
-            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                "instagram.curtain.reject", "screen=$screen reason=tab-release")
             queueInstagramScan(32L)
             return false
         }
         if (screen == InstagramScreen.PROFILE) {
-            if (ProtectionFlightRecorder.ENABLED) {
-                val callers = Throwable().stackTrace.drop(1).take(3)
-                    .joinToString(" <- ") { "${it.methodName}:${it.lineNumber}" }
-                ProtectionFlightRecorder.record(this, "instagram.profile.mount",
-                    "top=${bounds.top} caller=$callers")
-            }
         }
         if (screen == InstagramScreen.PROFILE && instagramProfilePostsBlocked()) {
             val root = rootInActiveWindow
@@ -11057,9 +10586,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                 mode = ProtectionPreferences.getMode(this, ProtectedApp.INSTAGRAM))) {
             instagramReelShadeHold.hold(allowedReelWindowId(),
                 instagramBalancedReelOrigin, SystemClock.uptimeMillis())
-            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                "instagram.balanced.reel",
-                "held=departure to=$destination window=${allowedReelWindowId()}")
         }
         if (instagramOverlay.isNotificationShadeSuspended) {
             Log.d(TAG, "IG_SHADE_FULL_SUSPEND root=${rootInActiveWindow?.packageName} " +
@@ -11130,8 +10656,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             // Instagram finished after the home app took over, with the
             // card-sized geometry (0,787-1080,1606). Mounted and saved as the
             // last verified curtain, it came back card-sized on return.
-            if (ProtectionFlightRecorder.ENABLED) ProtectionFlightRecorder.record(this,
-                "instagram.recents.hold", "active=$activePackage mounted=${mounted.second} new=$bounds")
             return true
         }
         if (activePackage != INSTAGRAM_PACKAGE) return false
@@ -11140,10 +10664,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         // the Recents transition. The pop-up's curtain must keep following it.
         val window = Rect().also(root::getBoundsInScreen)
         val homeBehind = isFullscreenWindow(window) && isHomeAppVisibleBehind(root)
-        if (homeBehind && ProtectionFlightRecorder.ENABLED) {
-            ProtectionFlightRecorder.record(this, "instagram.recents.hold",
-                "root=$window mounted=${mounted.second} new=$bounds")
-        }
         return homeBehind
     }
 
@@ -11268,9 +10788,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
-        if (ProtectionFlightRecorder.ENABLED) {
-            ProtectionFlightRecorder.record(this, "service.unbind")
-        }
         SupportDiagnostics.record(this, SupportEvent.SERVICE_UNBOUND)
         ProtectionStopWatch.markStopped(this)
         mainHandler.removeCallbacks(watchdogHeartbeat)
@@ -11285,9 +10802,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     override fun onDestroy() {
         if (searchInputDispatcher.isInitialized()) searchInputDispatcher.value.close()
         if (searchInputThread.isInitialized()) searchInputThread.value.quitSafely()
-        if (ProtectionFlightRecorder.ENABLED) {
-            ProtectionFlightRecorder.record(this, "service.destroy")
-        }
         SupportDiagnostics.record(this, SupportEvent.SERVICE_DESTROYED)
         ProtectionStopWatch.markStopped(this)
         ProtectionWatchdog.disarm(this)
@@ -11317,9 +10831,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
 
     override fun onInterrupt() {
         Log.d(TAG, "Accessibility service interrupted")
-        if (ProtectionFlightRecorder.ENABLED) {
-            ProtectionFlightRecorder.record(this, "service.interrupt")
-        }
         SupportDiagnostics.record(this, SupportEvent.SERVICE_INTERRUPTED)
     }
 

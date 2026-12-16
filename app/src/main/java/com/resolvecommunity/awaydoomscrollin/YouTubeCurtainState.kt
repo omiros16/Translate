@@ -64,10 +64,6 @@ internal class YouTubeCurtainState(
     var resolvedOnFullScreenAllowedPage = false
         private set
 
-    /** The screen visible when the last request was armed (diagnostics). */
-    val lastRequestOutgoingScreen: YouTubeCurtainScreen?
-        get() = outgoingScreenAtRequest
-
     private fun resetRestoredAllowedStreak() {
         restoredAllowedStreakScreen = null
         restoredAllowedStreakCount = 0

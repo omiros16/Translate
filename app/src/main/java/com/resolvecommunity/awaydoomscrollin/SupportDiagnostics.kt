@@ -89,11 +89,6 @@ internal object SupportDiagnostics {
         if (!enabled) clear(appContext)
     }
 
-    /** Tests: forget the cached switch so the next read decides from preferences. */
-    internal fun forgetCachedSwitchForTest() {
-        enabledCache = null
-    }
-
     /**
      * Android 11+ keeps why the app's process last ended. A phone that kills
      * the service in the background leaves no "stopped" line of its own, so

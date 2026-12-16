@@ -192,10 +192,6 @@ internal class InstagramFeedOverlayController(
             try { manager?.removeViewImmediate(view) } catch (_: Exception) {}
         }
         updateFloatingPillCorners(if (targets.isEmpty()) null else floatingTabBar?.pill)
-        if (ProtectionFlightRecorder.ENABLED) {
-            ProtectionFlightRecorder.record(service, "instagram.floating_bar.pieces",
-                "screen=$screen pieces=$targets pill=${floatingTabBar?.pill}")
-        }
     }
 
     private var floatingCornerWindow: Pair<View, Rect>? = null
@@ -681,11 +677,6 @@ internal class InstagramFeedOverlayController(
                 if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnPreDrawListener(this)
                 view.postOnAnimation {
                     if (overlay === view && view.visibility == View.VISIBLE) {
-                        if (ProtectionFlightRecorder.ENABLED) {
-                            ProtectionFlightRecorder.record(service, "instagram.curtain.drawn",
-                                "screen=${currentCopyKey?.substringBefore(':') ?: "unknown"} " +
-                                    "bounds=${currentBounds ?: "none"} source=before-action")
-                        }
                         action()
                     }
                 }
@@ -713,14 +704,6 @@ internal class InstagramFeedOverlayController(
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                         setOnClickListener { }
                         setOnTouchListener { target, event ->
-                            if (ProtectionFlightRecorder.ENABLED &&
-                                (event.actionMasked == MotionEvent.ACTION_DOWN ||
-                                    event.actionMasked == MotionEvent.ACTION_UP)) {
-                                // How long this thread took to get the touch.
-                                ProtectionFlightRecorder.record(service, "instagram.tab.touch",
-                                    "tab=$tab action=${event.actionMasked} ageMs=" +
-                                        "${SystemClock.uptimeMillis() - event.eventTime}")
-                            }
                             if (event.actionMasked == MotionEvent.ACTION_UP) {
                                 target.performClick()
                                 Log.d(TAG, "IG_NAVIGATION_TOUCH tab=$tab")
@@ -1053,10 +1036,6 @@ internal class InstagramFeedOverlayController(
         if (!InstagramSurfacePolicy.needsCurtain(screen)) return false
         if (bounds == null || bounds.width() <= 0 || bounds.height() <= dp(60)) {
             Log.w(TAG, "Overlay show rejected bounds: $bounds")
-            if (ProtectionFlightRecorder.ENABLED) {
-                ProtectionFlightRecorder.record(service, "instagram.curtain.reject",
-                    "screen=$screen bounds=$bounds")
-            }
             return false
         }
 
@@ -1087,11 +1066,6 @@ internal class InstagramFeedOverlayController(
                 curtainWindowMounted = true
                 InstagramProtectionMetrics.onCurtainShown(service)
                 Log.d(TAG, "Overlay successfully shown: bounds=$bounds screen=$screen")
-                if (ProtectionFlightRecorder.ENABLED) {
-                    ProtectionFlightRecorder.record(service, "instagram.curtain.show",
-                        "mode=add screen=$screen bounds=$bounds")
-                    recordCurtainDraw(view, screen, bounds, "add")
-                }
                 noteSupportShown(screen, bounds, supportReasonInFlight)
                 true
             } catch (e: Exception) {
@@ -1145,11 +1119,6 @@ internal class InstagramFeedOverlayController(
                     InstagramProtectionMetrics.onCurtainShown(service)
                 }
                 if (boundsChanged) Log.d(TAG, "Overlay layout updated: bounds=$bounds")
-                if (ProtectionFlightRecorder.ENABLED) {
-                    ProtectionFlightRecorder.record(service, "instagram.curtain.show",
-                        "mode=layout screen=$screen bounds=$bounds changed=$boundsChanged forced=$forceRelayout")
-                    recordCurtainDraw(existing, screen, bounds, "layout")
-                }
                 noteSupportShown(screen, bounds, supportReasonInFlight)
                 true
             } catch (e: Exception) {
@@ -1163,10 +1132,6 @@ internal class InstagramFeedOverlayController(
         if (!curtainWindowMounted) {
             curtainWindowMounted = true
             InstagramProtectionMetrics.onCurtainShown(service)
-        }
-        if (ProtectionFlightRecorder.ENABLED) {
-            ProtectionFlightRecorder.record(service, "instagram.curtain.show",
-                "mode=reuse screen=$screen bounds=$bounds")
         }
         noteSupportShown(screen, bounds, supportReasonInFlight)
         return true
@@ -1265,10 +1230,6 @@ internal class InstagramFeedOverlayController(
         val parkMessage = messageTextView
         val parkDetail = detailTextView
         val parkShield = shieldContent
-        if (ProtectionFlightRecorder.ENABLED) {
-            ProtectionFlightRecorder.record(service, "instagram.curtain.hide",
-                "screen=${currentCopyKey?.substringBefore(':') ?: "unknown"} bounds=$currentBounds")
-        }
         noteSupportHidden()
         InstagramProtectionMetrics.onCurtainHidden(service)
         overlay = null
@@ -1310,16 +1271,6 @@ internal class InstagramFeedOverlayController(
             try {
                 windowManager?.removeView(view)
             } catch (_: Exception) {}
-        }
-    }
-
-    private fun recordCurtainDraw(view: View, screen: InstagramScreen, bounds: Rect, source: String) {
-        val drawnBounds = Rect(bounds)
-        view.postOnAnimation {
-            if (overlay === view && view.visibility == View.VISIBLE) {
-                ProtectionFlightRecorder.record(service, "instagram.curtain.drawn",
-                    "screen=$screen bounds=$drawnBounds source=$source")
-            }
         }
     }
 

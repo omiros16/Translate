@@ -7,9 +7,6 @@ internal object InstagramEntryPolicy {
         "clips_grid_item", "clips_thumbnail"
     )
 
-    fun isProfileThumbnail(screen: InstagramScreen, id: String, insideProfileGrid: Boolean): Boolean =
-        screen == InstagramScreen.PROFILE && insideProfileGrid && id in profileThumbnailIds
-
     fun isVerifiedProfileReturn(screen: InstagramScreen, ids: Set<String>): Boolean =
         screen == InstagramScreen.PROFILE && ids.any {
             it in setOf("profile_header_container", "profile_viewpager", "profile_tabs_container")
@@ -56,10 +53,6 @@ internal object InstagramEntryPolicy {
         }
 
     private val reelLink = Regex("https?://(?:www\\.)?instagram\\.com/reels?/[A-Za-z0-9_-]+/?(?:[?#]\\S*)?", RegexOption.IGNORE_CASE)
-
-    fun isEntry(id: String, clickable: Boolean, label: String): Boolean =
-        id == "clips_tab" ||
-            (clickable && hasReelEvidence(id, label))
 
     fun hasReelEvidence(id: String, label: String): Boolean =
         id == "clips_grid_item" || id == "clips_thumbnail" || reelLink.matches(label.trim())

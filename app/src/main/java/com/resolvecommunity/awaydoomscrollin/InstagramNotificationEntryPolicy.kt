@@ -48,20 +48,4 @@ internal object InstagramNotificationEntryPolicy {
             bounds.left >= row.left + rowWidth * 2 / 3
     }
 
-    /** Cover the row's media action but leave a verified, independent profile button usable. */
-    fun guardRegions(row: InstagramGeometrySample, profile: InstagramGeometrySample?): List<InstagramGeometrySample> {
-        if (row.right <= row.left || row.bottom <= row.top) return emptyList()
-        if (profile == null) return listOf(row)
-        val left = maxOf(row.left, profile.left)
-        val top = maxOf(row.top, profile.top)
-        val right = minOf(row.right, profile.right)
-        val bottom = minOf(row.bottom, profile.bottom)
-        if (left >= right || top >= bottom) return listOf(row)
-        return listOf(
-            InstagramGeometrySample(row.left, row.top, row.right, top),
-            InstagramGeometrySample(row.left, bottom, row.right, row.bottom),
-            InstagramGeometrySample(row.left, top, left, bottom),
-            InstagramGeometrySample(right, top, row.right, bottom)
-        ).filter { it.left < it.right && it.top < it.bottom }
-    }
 }

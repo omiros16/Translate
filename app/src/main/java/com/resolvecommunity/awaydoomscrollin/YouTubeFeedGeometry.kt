@@ -226,12 +226,4 @@ internal object YouTubeFeedGeometry {
         return segments
     }
 
-    /**
-     * Determines whether the given destination is authoritative to update cached return bounds.
-     * Only Home and Subscriptions feeds have verified feed viewport geometry.
-     * Secondary surfaces like You, Search, or Notifications must never overwrite return bounds.
-     */
-    fun shouldUpdateReturnBounds(destination: YouTubeNavigationDestination): Boolean =
-        destination == YouTubeNavigationDestination.HOME ||
-            destination == YouTubeNavigationDestination.SUBSCRIPTIONS
 }

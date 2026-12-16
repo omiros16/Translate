@@ -131,11 +131,6 @@ internal class YouTubeProtectionOverlayController(
                 // Submit the opaque curtain frame before asking YouTube to animate its feed in.
                 view.postOnAnimation {
                     if (curtain === view && view.visibility == View.VISIBLE && !isSystemUiSuspended) {
-                        if (ProtectionFlightRecorder.ENABLED) {
-                            ProtectionFlightRecorder.record(service, "youtube.curtain.drawn",
-                                "surface=${curtainSurface ?: "unknown"} " +
-                                    "bounds=${curtainBounds ?: "none"} source=before-action")
-                        }
                         action()
                     }
                 }
@@ -172,10 +167,6 @@ internal class YouTubeProtectionOverlayController(
             val heightDelta = kotlin.math.abs(previous.height() - bounds.height())
             val majorChange = widthDelta > dp(24) || heightDelta > bounds.height() / 5
             if (majorChange) {
-                if (ProtectionFlightRecorder.ENABLED) {
-                    ProtectionFlightRecorder.record(service, "youtube.window.basis",
-                        "from=$previous to=$bounds")
-                }
                 hideAll()
             }
         }
@@ -188,9 +179,6 @@ internal class YouTubeProtectionOverlayController(
     /** The mounted curtain's rectangle, or null while none is mounted. */
     val currentCurtainBounds: Rect?
         get() = curtainBounds?.takeIf { curtain != null }?.let(::Rect)
-
-    val hasStableCurtainBounds: Boolean
-        get() = lastStableCurtainBounds != null
 
     fun rememberCurtainViewport(bounds: Rect?, overwriteExisting: Boolean = true) {
         val candidate = bounds?.takeIf {
@@ -211,12 +199,7 @@ internal class YouTubeProtectionOverlayController(
             // Release the window immediately on verified allowed pages. Visibility/layout
             // changes can leave its last submitted opaque frame on screen until traversal.
             // Protected entry is independently gated on the next curtain's first draw.
-            val wasMounted = curtain != null
             hideCurtain()
-            if (ProtectionFlightRecorder.ENABLED && wasMounted) {
-                ProtectionFlightRecorder.record(service, "youtube.curtain.reject",
-                    "reason=allowed-surface")
-            }
             return false
         }
         val display = currentDisplayBounds()
@@ -228,11 +211,6 @@ internal class YouTubeProtectionOverlayController(
             // Rotation: every stored rectangle belongs to the old orientation and the
             // window manager can keep rendering the window at a rotated offset. Drop
             // the window once; the next verified frame lays it out again.
-            if (ProtectionFlightRecorder.ENABLED) {
-                ProtectionFlightRecorder.record(service, "youtube.curtain.rotate",
-                    "from=${previousDisplay.width()}x${previousDisplay.height()} " +
-                        "to=${display.width()}x${display.height()}")
-            }
             hideCurtain(destroy = true)
         }
         val validRequestedBounds = bounds?.takeIf {
@@ -300,12 +278,6 @@ internal class YouTubeProtectionOverlayController(
                     isEnglish = isEnglish,
                     preserveBounds = true
                 )
-                if (ProtectionFlightRecorder.ENABLED) {
-                    val mode = if (parked != null) "unpark" else "add"
-                    ProtectionFlightRecorder.record(service, "youtube.curtain.show",
-                        "mode=$mode surface=$surface bounds=$target suspended=$isSystemUiSuspended")
-                    recordCurtainDraw(content, surface, target, mode)
-                }
                 SupportDiagnostics.record(service, SupportEvent.YOUTUBE_CURTAIN_SHOWN, mapOf("surface" to surface))
                 true
             } catch (error: Exception) {
@@ -336,11 +308,6 @@ internal class YouTubeProtectionOverlayController(
             return try {
                 curtainBounds = target
                 applyCurtainGeometry()
-                if (ProtectionFlightRecorder.ENABLED) {
-                    ProtectionFlightRecorder.record(service, "youtube.curtain.show",
-                        "mode=layout surface=$surface bounds=$target")
-                    recordCurtainDraw(existing, surface, target, "layout")
-                }
                 true
             } catch (error: Exception) {
                 Log.w(TAG, "Could not update YouTube Home curtain", error)
@@ -369,10 +336,6 @@ internal class YouTubeProtectionOverlayController(
         hideYouNavigationGuard()
         if (destroy) destroyParkedCurtain()
         val view = curtain ?: return
-        if (ProtectionFlightRecorder.ENABLED) {
-            ProtectionFlightRecorder.record(service, "youtube.curtain.hide",
-                "surface=${curtainSurface ?: "unknown"} bounds=$curtainBounds destroy=$destroy")
-        }
         SupportDiagnostics.record(service, SupportEvent.YOUTUBE_CURTAIN_HIDDEN,
             mapOf("surface" to (curtainSurface?.name ?: "unknown")))
         val parkBounds = appliedMainCurtainBounds
@@ -472,39 +435,6 @@ internal class YouTubeProtectionOverlayController(
     private fun removeCurtainFillers() {
         curtainFillers.forEach { remove(it.view) }
         curtainFillers.clear()
-    }
-
-    private fun recordCurtainDraw(
-        view: View,
-        surface: YouTubeProtectedSurface,
-        bounds: Rect,
-        source: String
-    ) {
-        val drawnBounds = Rect(bounds)
-        view.postOnAnimation {
-            if (curtain === view && view.visibility == View.VISIBLE && !isSystemUiSuspended) {
-                ProtectionFlightRecorder.record(service, "youtube.curtain.drawn",
-                    "surface=$surface bounds=$drawnBounds source=$source")
-            }
-        }
-    }
-
-    fun reapplyCurtainBounds() {
-        val current = curtain ?: return
-        val bounds = curtainBounds ?: return
-        try {
-            val main = curtainSegments(bounds).first()
-            windowManager?.updateViewLayout(current, layoutParams(
-                main,
-                "AwayDoomscrollin YouTube feed shield",
-                touchable = true
-            ))
-            appliedMainCurtainBounds = main
-            syncCurtainFillers()
-        } catch (error: Exception) {
-            Log.w(TAG, "Could not reapply YouTube curtain bounds", error)
-            hideCurtain()
-        }
     }
 
     fun updateShortsGuard(
@@ -673,10 +603,6 @@ internal class YouTubeProtectionOverlayController(
         }
     }
 
-    fun protectedNavigationBounds(surface: YouTubeProtectedSurface): Rect? =
-        stableProtectedNavigationBounds[surface]?.let(::Rect)
-            ?: protectedNavigationGuards[surface]?.bounds?.let(::Rect)
-
     fun updateAllowedBackGuard(bounds: Rect?, isEnglish: Boolean) {
         if (!valid(bounds, minimumWidthDp = 36, minimumHeightDp = 36)) {
             hideAllowedBackGuard()
@@ -822,18 +748,6 @@ internal class YouTubeProtectionOverlayController(
 
     fun releaseProtectedNavigationGuard(surface: YouTubeProtectedSurface) {
         hideProtectedNavigationGuard(surface)
-    }
-
-    fun restoreProtectedNavigationGuard(
-        surface: YouTubeProtectedSurface,
-        isEnglish: Boolean
-    ) {
-        updateProtectedNavigationGuard(
-            surface = surface,
-            bounds = stableProtectedNavigationBounds[surface],
-            isEnglish = isEnglish,
-            preserveBounds = false
-        )
     }
 
     fun releaseAllowedBackGuard() {
