@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 15dp of the 108dp adaptive-icon canvas, as a fraction: a dp inset stays
+     45px at every rendered size and shrank the mark in small icons (App info,
+     share sheets) to under half of the tile. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_splash_logo"
+    android:inset="13.9%" />
