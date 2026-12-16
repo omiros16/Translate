@@ -47,3 +47,7 @@ desktop.ini
 /*.jpeg
 /*.xml
 /docs/
+
+# Local signing key and its password (never commit)
+SIGNING-KEY.txt
+*.idsig
