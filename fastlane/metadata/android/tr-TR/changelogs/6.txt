@@ -1,7 +1,0 @@
-AwayDoomscrollin' v1.1.0
-- 50'den fazla özel vektörel ikon ile yenilenen modern arayüz.
-- Kurulum simülatörüne Instagram Reels ve DM güvenli bölge kontrolleri eklendi.
-- Kilidi açılan başarılar ve kademeler için kayan kutlama bildirimi kuyruğu.
-- Düzen, tipografi ve süre sayacı hizalama düzeltmeleri.
-- Yerel analiz ve 6 saatlik kural güncelleme ayrıntıları netleştirildi.
-- Performans iyileştirmeleri ve hata düzeltmeleri.

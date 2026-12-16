@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_description">Το AwayDoomscrollin\' διαβάζει τη δομή των οθονών του Instagram και του YouTube (αναγνωριστικά στοιχείων, ετικέτες, αλλαγές παραθύρων, πατήματα και κυλίσεις) για να αναγνωρίζει τις ροές και τα σύντομα βίντεο. Καλύπτει αυτές τις ροές και μπορεί να πατήσει Πίσω, να πατήσει ή να κυλήσει σε προστατευμένες οθόνες. Όλα γίνονται σε αυτό το κινητό: η εφαρμογή δεν έχει άδεια Internet και το κείμενο της οθόνης δεν αποθηκεύεται ποτέ.</string>
+
+    <string name="tab_home">Αρχική</string>
+    <string name="tab_apps">Εφαρμογές</string>
+    <string name="tab_settings">Ρυθμίσεις</string>
+    <string name="action_turn_on">Ενεργοποίηση προστασίας</string>
+    <string name="action_open_accessibility">Ρυθμίσεις προσβασιμότητας</string>
+    <string name="action_app_info">Πληροφορίες εφαρμογής</string>
+    <string name="action_allow">Ενεργοποίηση</string>
+    <string name="action_battery">Λειτουργία στο παρασκήνιο</string>
+    <string name="action_autostart">Ενεργοποίηση Autostart</string>
+    <string name="action_change">Αλλαγή</string>
+    <string name="action_open">Άνοιγμα</string>
+    <string name="action_choose_apps">Επιλογή εφαρμογών</string>
+    <string name="action_turn_off">Απενεργοποίηση</string>
+    <string name="action_cancel">Άκυρο</string>
+    <string name="action_not_now">Όχι τώρα</string>
+    <string name="today">Σήμερα</string>
+    <string name="yesterday">Χθες</string>
+
+    <string name="status_running">Η προστασία λειτουργεί</string>
+    <string name="status_off">Η προστασία είναι κλειστή</string>
+    <string name="status_stuck">Ανοιχτή στις Ρυθμίσεις, αλλά δεν λειτουργεί</string>
+    <string name="stuck_hint">Το Android σταμάτησε την προστασία στο παρασκήνιο, αλλά ο διακόπτης της δείχνει ακόμα ανοιχτός. Στην Προσβασιμότητα, κλείσε και άνοιξε ξανά το AwayDoomscrollin\'.</string>
+    <string name="state_allowed">Επιτρέπεται</string>
+    <string name="battery_unrestricted">Λειτουργεί χωρίς περιορισμούς μπαταρίας</string>
+    <string name="autostart_body">Σε Xiaomi, Redmi και POCO, η προστασία ξαναξεκινά μόνη της, αφού τη σταματήσει το κινητό, μόνο αν είναι ανοιχτό το Autostart.</string>
+
+    <string name="disclosure_title">Τι διαβάζει η εφαρμογή</string>
+    <string name="disclosure_text">Για να αναγνωρίζει τις ροές του Instagram και του YouTube, το AwayDoomscrollin\' χρειάζεται πρόσβαση στην Προσβασιμότητα.\n\nΜόνο σε αυτές τις δύο εφαρμογές, διαβάζει τη δομή της οθόνης: αναγνωριστικά στοιχείων, ετικέτες, αλλαγές παραθύρων, πατήματα και κυλίσεις. Τα χρησιμοποιεί για να καλύπτει τις ροές και να πατά Πίσω, να πατά ή να κυλά σε προστατευμένες οθόνες. Αν ανοίξεις το «Άνοιγμα στα Μηνύματα», πατά επίσης το κουμπί Μηνυμάτων του Instagram όταν αυτό ανοίγει στην Αρχική.\n\nΌλα μένουν σε αυτό το κινητό. Η εφαρμογή δεν έχει άδεια Internet, άρα δεν μπορεί να στείλει τίποτα πουθενά. Το κείμενο της οθόνης δεν αποθηκεύεται ποτέ. Το αρχείο αντιμετώπισης προβλημάτων, αν το ανοίξεις, κρατά μόνο τι έκανε η προστασία, για 24 ώρες.\n\nΜπορείς να πεις όχι: τότε η προστασία μένει κλειστή.</string>
+    <string name="disclosure_accept">Συμφωνώ, άνοιγμα ρυθμίσεων</string>
+
+    <string name="setup_intro">Καλύπτει τις ατελείωτες ροές του Instagram και του YouTube και σταματά το πέρασμα από το ένα σύντομο βίντεο στο επόμενο. Τα μηνύματα, η αναζήτηση και ό,τι διαλέγεις να δεις μένουν ανοιχτά.</string>
+    <string name="setup_access_title">Άνοιξε την προστασία</string>
+    <string name="setup_access_body">Η προστασία λειτουργεί ως υπηρεσία Προσβασιμότητας. Το Android ζητά να την ανοίξεις εσύ.</string>
+    <string name="setup_access_path">Πού θα το βρεις: %1$s</string>
+    <string name="setup_restricted_hint">Ο διακόπτης είναι γκρι; Το Android περιορίζει εφαρμογές που εγκαταστάθηκαν από αρχείο APK. Άνοιξε τις πληροφορίες εφαρμογής, πάτα ⋮ (πάνω δεξιά), διάλεξε «Να επιτρέπονται οι περιορισμένες ρυθμίσεις» και ξαναδοκίμασε.</string>
+    <string name="setup_notifications_title">Ειδοποιήσεις</string>
+    <string name="setup_notifications_body">Για να σε ενημερώνει η εφαρμογή αν το κινητό σταματήσει την προστασία στο παρασκήνιο.</string>
+    <string name="setup_background_title">Να μένει ενεργή</string>
+    <string name="setup_background_body">Μερικά κινητά κλείνουν εφαρμογές στο παρασκήνιο και έτσι κλείνει και η προστασία. Αν επιτρέψεις λειτουργία χωρίς περιορισμούς μπαταρίας, αυτό δεν συμβαίνει.</string>
+    <string name="setup_done">Τέλος</string>
+    <string name="setup_done_later">Μπορείς να ανοίξεις την προστασία αργότερα από την Αρχική.</string>
+
+    <string name="home_off_body">Άνοιξε το AwayDoomscrollin\' στις ρυθμίσεις Προσβασιμότητας. Μέχρι τότε οι ροές δεν καλύπτονται.</string>
+    <string name="home_no_apps">Καμία εφαρμογή δεν προστατεύεται</string>
+    <string name="home_no_apps_body">Η προστασία λειτουργεί, αλλά το Instagram και το YouTube είναι και τα δύο κλειστά ή δεν είναι εγκατεστημένα.</string>
+    <string name="home_battery_title">Οι περιορισμοί μπαταρίας μπορεί να σταματήσουν την προστασία</string>
+    <string name="home_battery_body">Το Android μπορεί να κλείσει την εφαρμογή στο παρασκήνιο. Επίτρεψέ της να λειτουργεί χωρίς περιορισμούς.</string>
+    <string name="home_today">Σήμερα</string>
+    <string name="home_streak">Σερί</string>
+    <string name="home_streak_body">Μέρες στη σειρά με ανοιχτή προστασία.</string>
+    <string name="home_curtain_time">Χρόνος κουρτίνας σήμερα</string>
+    <string name="home_curtain_time_body">Πόση ώρα έμεινε καλυμμένη μια ροή ενώ ήσουν στην εφαρμογή.</string>
+    <string name="home_week">Τελευταίες 7 μέρες</string>
+    <string name="home_busiest_hour">Τα περισσότερα μπλοκαρίσματα: %1$s</string>
+    <string name="home_recent">Πρόσφατα μπλοκαρίσματα</string>
+    <string name="home_empty_title">Τίποτα ακόμα</string>
+    <string name="home_empty_body">Όταν η εφαρμογή καλύψει μια ροή ή κλείσει ένα Reel ή Short, θα δεις εδώ πόσα και πότε.</string>
+    <plurals name="blocks_today">
+        <item quantity="one">μπλοκάρισμα</item>
+        <item quantity="other">μπλοκαρίσματα</item>
+    </plurals>
+    <plurals name="blocks">
+        <item quantity="one">%1$d μπλοκάρισμα</item>
+        <item quantity="other">%1$d μπλοκαρίσματα</item>
+    </plurals>
+    <plurals name="days">
+        <item quantity="one">%1$d μέρα</item>
+        <item quantity="other">%1$d μέρες</item>
+    </plurals>
+
+    <string name="apps_intro">Διάλεξε τι καλύπτεται σε κάθε εφαρμογή.</string>
+    <string name="apps_not_installed">Δεν είναι εγκατεστημένη σε αυτό το κινητό.</string>
+    <string name="apps_off_state">Η προστασία για το %1$s είναι κλειστή.</string>
+    <string name="apps_off_title">Κλείσιμο προστασίας για το %1$s;</string>
+    <string name="apps_off_body">Οι ροές του δεν θα καλύπτονται πια και το σερί σου μηδενίζεται.</string>
+    <string name="apps_scope_show">Τι καλύπτεται</string>
+    <string name="apps_scope_hide">Απόκρυψη λεπτομερειών</string>
+    <string name="apps_open_messages">Άνοιγμα στα Μηνύματα</string>
+    <string name="apps_open_messages_body">Όταν το Instagram ανοίγει στην Αρχική, πήγαινε στα μηνύματά σου αντί για τη ροή.</string>
+    <string name="mode_balanced">Ισορροπημένη</string>
+    <string name="mode_strict">Αυστηρή</string>
+    <string name="mode_recommended">Προτείνεται</string>
+    <string name="mode_flexible">Ένα βίντεο της επιλογής σου</string>
+    <string name="scope_both">Και στις δύο λειτουργίες</string>
+    <string name="detection_note">Η αναγνώριση διαβάζει τη δομή της οθόνης, άρα δουλεύει σε κάθε γλώσσα. Ενημερώσεις του Instagram, του YouTube ή του Android μπορεί να την καθυστερήσουν ή να προκαλέσουν λάθη.</string>
+
+    <string name="settings_protection">Προστασία</string>
+    <string name="settings_reads_show">Τι διαβάζει η εφαρμογή</string>
+    <string name="settings_reads_hide">Απόκρυψη</string>
+    <string name="settings_keep_running">Να μένει ενεργή</string>
+    <string name="settings_notifications_off">Κλειστές: δεν θα μαθαίνεις αν σταματήσει η προστασία.</string>
+    <string name="settings_battery">Μπαταρία</string>
+    <string name="settings_battery_limited">Με περιορισμούς: το Android μπορεί να σταματήσει την προστασία.</string>
+    <string name="settings_autostart">Autostart</string>
+    <string name="settings_log">Αντιμετώπιση προβλημάτων</string>
+    <string name="settings_about">Σχετικά</string>
+    <string name="settings_version">Έκδοση %1$s</string>
+    <string name="settings_offline">Αυτή η έκδοση δεν έχει άδεια Internet: τίποτα δεν φεύγει από το κινητό.</string>
+    <string name="settings_license">Τοπική έκδοση του AwayDoomscrollin\' της Resolve Community, χωρίς TikTok και χωρίς αποστολή δεδομένων. Ελεύθερο λογισμικό με άδεια GNU GPL v3.</string>
+    <string name="log_title">Αρχείο αντιμετώπισης προβλημάτων</string>
+    <string name="log_body">Κρατά για 24 ώρες τι έκανε η προστασία (οθόνες που αναγνώρισε, κουρτίνες, βίντεο που έκλεισε), ποτέ τι έδειχνε η οθόνη. Μένει στο κινητό· μπορείς να το αντιγράψεις αν κάτι πάει στραβά.</string>
+    <string name="log_empty">Δεν έχει καταγραφεί τίποτα ακόμα.</string>
+    <plurals name="log_entries">
+        <item quantity="one">%1$d καταγραφή τις τελευταίες 24 ώρες</item>
+        <item quantity="other">%1$d καταγραφές τις τελευταίες 24 ώρες</item>
+    </plurals>
+    <string name="log_copy">Αντιγραφή</string>
+    <string name="log_copying">Αντιγραφή…</string>
+    <string name="log_copied">Αντιγράφηκε στο πρόχειρο</string>
+    <string name="log_delete">Διαγραφή</string>
+    <string name="log_delete_title">Διαγραφή του αρχείου;</string>
+    <string name="log_delete_body">Ό,τι περιέχει διαγράφεται. Η καταγραφή συνεχίζεται όσο ο διακόπτης είναι ανοιχτός.</string>
+
+    <string name="path_huawei">Ρυθμίσεις &gt; Προσβασιμότητα &gt; Υπηρεσίες που έχουν ληφθεί &gt; AwayDoomscrollin\'</string>
+    <string name="path_xiaomi">Ρυθμίσεις &gt; Πρόσθετες ρυθμίσεις &gt; Προσβασιμότητα &gt; Ληφθείσες εφαρμογές &gt; AwayDoomscrollin\'</string>
+    <string name="path_samsung">Ρυθμίσεις &gt; Προσβασιμότητα &gt; Εγκατεστημένες εφαρμογές &gt; AwayDoomscrollin\'</string>
+    <string name="path_vivo">Ρυθμίσεις &gt; Συντομεύσεις και προσβασιμότητα &gt; Προσβασιμότητα &gt; Ληφθείσες εφαρμογές &gt; AwayDoomscrollin\'</string>
+    <string name="path_default">Ρυθμίσεις &gt; Προσβασιμότητα &gt; Ληφθείσες εφαρμογές (ή Εγκατεστημένες υπηρεσίες) &gt; AwayDoomscrollin\'</string>
+
+    <string name="notif_protection_active_text">Οι ροές του Instagram και του YouTube που διάλεξες καλύπτονται.</string>
+    <string name="notif_protection_stopped_text">Η προστασία είναι κλειστή. Αν μείνει κλειστή 24 ώρες, το σερί σου μηδενίζεται.</string>
+
+    <string name="curtain_going_back">Επιστροφή…</string>
+    <string name="curtain_ig_explore_detail">Μπορείς ακόμα να αναζητάς λογαριασμούς.</string>
+    <string name="curtain_ig_explore_title">Η ροή Εξερεύνησης είναι κλειστή</string>
+    <string name="curtain_ig_home_title">Η ροή της Αρχικής είναι κλειστή</string>
+    <string name="curtain_ig_media_title">Η συλλογή πολυμέσων είναι κλειστή</string>
+    <string name="curtain_ig_messages_open">Τα μηνύματά σου είναι ανοιχτά.</string>
+    <string name="curtain_ig_other_title">Αυτό το περιεχόμενο είναι κλειστό</string>
+    <string name="curtain_ig_profile_detail">Τα στοιχεία του προφίλ είναι ανοιχτά.</string>
+    <string name="curtain_ig_profile_title">Οι δημοσιεύσεις είναι κλειστές</string>
+    <string name="curtain_ig_stories_title">Τα Stories είναι κλειστά</string>
+    <string name="curtain_yt_search_open">Μπορείς να αναζητήσεις βίντεο ή κανάλι ή να ανοίξεις την καρτέλα «Εσείς».</string>
+    <string name="curtain_yt_subscriptions_open">Οι Συνδρομές, η αναζήτηση και η καρτέλα «Εσείς» είναι ανοιχτές.</string>
+    <string name="curtain_yt_title">Η ροή του YouTube είναι κλειστή</string>
+    <string name="duration_hours">%1$d ώρ.</string>
+    <string name="duration_hours_minutes">%1$d ώρ. %2$d λεπ.</string>
+    <string name="duration_minutes">%1$d λεπ.</string>
+    <string name="duration_seconds">%1$d δευτ.</string>
+    <string name="ig_awaydoomscrollin_protected_content_transition">AwayDoomscrollin\': μετάβαση σε προστατευμένο περιεχόμενο</string>
+    <string name="ig_awaydoomscrollin_reels_blocked">AwayDoomscrollin\': τα Reels είναι μπλοκαρισμένα</string>
+    <string name="mode_summary_ig_balanced">Τα προφίλ και τα Stories μένουν ανοιχτά· μπορείς να δεις ένα Reel που ανοίγεις.</string>
+    <string name="mode_summary_ig_strict">Οι δημοσιεύσεις προφίλ, τα Stories και όλα τα Reels είναι κλειστά.</string>
+    <string name="mode_summary_yt_balanced">Οι Συνδρομές μένουν ανοιχτές· μπορείς να δεις ένα Short που ανοίγεις.</string>
+    <string name="mode_summary_yt_strict">Οι Συνδρομές καλύπτονται και όλα τα Shorts είναι κλειστά.</string>
+    <string name="notif_channel_stopped_desc">Σε ειδοποιεί με δόνηση όταν η προστασία σταματήσει να λειτουργεί.</string>
+    <string name="notif_channel_stopped_name">Η προστασία σταμάτησε</string>
+    <string name="notif_protection_active_title">Η προστασία είναι ενεργή</string>
+    <string name="notif_protection_and_permission_status">Κατάσταση προστασίας και αδειών</string>
+    <string name="notif_protection_status_and_accessibility_notification">Ειδοποιήσεις για την κατάσταση της προστασίας και της προσβασιμότητας</string>
+    <string name="notif_protection_stopped_title">Η προστασία δεν λειτουργεί</string>
+    <string name="notif_xiaomi_stopped_text">Το Xiaomi σταμάτησε την προστασία στο παρασκήνιο. Άνοιξε το Autostart για να ξαναξεκινά μόνη της και μετά άνοιξε ξανά την προστασία.</string>
+    <string name="scope_ig_balanced">Τα προφίλ, οι δημοσιεύσεις προφίλ, τα Stories και τα Highlights μένουν ανοιχτά, όπως και οι λίστες Αποθηκευμένα, «Μου αρέσει» και Αναδημοσιεύσεις. Μπορείς να δεις ένα Reel που ανοίγεις και να διαβάσεις τα σχόλιά του· αν περάσεις στο επόμενο, επιστρέφεις πίσω.</string>
+    <string name="scope_ig_both">Η Αρχική και η Εξερεύνηση καλύπτονται και η καρτέλα Reels μπλοκάρεται. Τα μηνύματα και η αναζήτηση λογαριασμών μένουν διαθέσιμα· το πλέγμα προτάσεων κάτω από τα αποτελέσματα αναζήτησης λέξεων καλύπτεται όπως η Εξερεύνηση.</string>
+    <string name="scope_ig_strict">Οι δημοσιεύσεις προφίλ καλύπτονται. Τα Reels (και όσα στέλνονται σε μηνύματα), τα Stories και τα Highlights μπλοκάρονται, και οι λίστες Αποθηκευμένα, «Μου αρέσει» και Αναδημοσιεύσεις κλείνουν.</string>
+    <string name="scope_yt_balanced">Οι Συνδρομές μένουν ανοιχτές: δείχνουν μόνο κανάλια που διάλεξες να ακολουθείς. Μπορείς να δεις ένα Short που ανοίγεις από τις Συνδρομές, την αναζήτηση, ένα κανάλι ή έναν σύνδεσμο· αν περάσεις στο επόμενο, επιστρέφεις πίσω. Το διάβασμα και η κύλιση των σχολίων δεν μετράει ως αλλαγή βίντεο.</string>
+    <string name="scope_yt_both">Η Αρχική καλύπτεται και η καρτέλα Shorts μπλοκάρεται. Τα αποτελέσματα αναζήτησης, τα κανάλια, οι λίστες αναπαραγωγής, η καρτέλα «Εσείς» και τα μεγάλα βίντεο μένουν διαθέσιμα.</string>
+    <string name="scope_yt_strict">Καλύπτονται και οι Συνδρομές. Όλα τα Shorts μπλοκάρονται, ακόμα και όσα ανοίγουν από αναζήτηση, κανάλια ή συνδέσμους.</string>
+    <string name="yt_awaydoomscrollin_safely_return_to_protected_yout">AwayDoomscrollin\': ασφαλής επιστροφή στην προστατευμένη ροή του YouTube</string>
+    <string name="yt_awaydoomscrollin_shorts_feed_blocked">AwayDoomscrollin\': η ροή Shorts είναι μπλοκαρισμένη</string>
+    <string name="yt_guard_open_home">AwayDoomscrollin\': άνοιγμα της προστατευμένης Αρχικής</string>
+    <string name="yt_guard_open_subscriptions">AwayDoomscrollin\': άνοιγμα των προστατευμένων Συνδρομών</string>
+    <string name="yt_open_notifications">Άνοιγμα ειδοποιήσεων</string>
+    <string name="yt_open_search">Άνοιγμα αναζήτησης</string>
+    <string name="yt_open_you">Άνοιγμα «Εσείς»</string>
+</resources>

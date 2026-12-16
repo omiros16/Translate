@@ -14,11 +14,10 @@ internal object InstalledApps {
     fun isAvailable(context: Context, app: ProtectedApp): Boolean =
         installedPackage(context, app) != null
 
-    /** The installed, enabled package of [app], including a regional one. */
     fun installedPackage(context: Context, app: ProtectedApp): String? =
-        app.packageNames.firstOrNull { pkg ->
+        app.packageName.takeIf {
             try {
-                context.packageManager.getApplicationInfo(pkg, 0).enabled
+                context.packageManager.getApplicationInfo(it, 0).enabled
             } catch (_: PackageManager.NameNotFoundException) {
                 false
             }
@@ -26,10 +25,4 @@ internal object InstalledApps {
 
     fun available(context: Context): Set<ProtectedApp> =
         ProtectedApp.entries.filterTo(mutableSetOf()) { isAvailable(context, it) }
-
-    fun displayName(app: ProtectedApp): String = when (app) {
-        ProtectedApp.INSTAGRAM -> "Instagram"
-        ProtectedApp.TIKTOK -> "TikTok"
-        ProtectedApp.YOUTUBE -> "YouTube"
-    }
 }

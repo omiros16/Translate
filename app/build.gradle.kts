@@ -7,30 +7,25 @@ android {
     namespace = "com.resolvecommunity.awaydoomscrollin"
     compileSdk = 36
 
-    val githubKeystoreFile = file("release.keystore")
-    val githubStorePassword = System.getenv("KEYSTORE_PASSWORD")
-    val githubKeyAlias = System.getenv("KEY_ALIAS")
-    val githubKeyPassword = System.getenv("KEY_PASSWORD")
-    val hasGithubSigning = githubKeystoreFile.exists() &&
-        !githubStorePassword.isNullOrBlank() &&
-        !githubKeyAlias.isNullOrBlank() &&
-        !githubKeyPassword.isNullOrBlank()
-
-    val playUploadKeystoreFile = file("play-upload.keystore")
-    val playStorePassword = System.getenv("PLAY_UPLOAD_KEYSTORE_PASSWORD")
-    val playKeyAlias = System.getenv("PLAY_UPLOAD_KEY_ALIAS")
-    val playKeyPassword = System.getenv("PLAY_UPLOAD_KEY_PASSWORD")
-    val hasPlayUploadSigning = playUploadKeystoreFile.exists() &&
-        !playStorePassword.isNullOrBlank() &&
-        !playKeyAlias.isNullOrBlank() &&
-        !playKeyPassword.isNullOrBlank()
+    // Release signing: a keystore at app/release.keystore and its passwords in
+    // the environment. Without them the release APK is built unsigned.
+    val keystoreFile = file("release.keystore")
+    val ksPassword = System.getenv("KEYSTORE_PASSWORD")
+    val ksAlias = System.getenv("KEY_ALIAS")
+    val ksKeyPassword = System.getenv("KEY_PASSWORD")
+    val hasSigning = keystoreFile.exists() &&
+        !ksPassword.isNullOrBlank() && !ksAlias.isNullOrBlank() && !ksKeyPassword.isNullOrBlank()
 
     defaultConfig {
-        applicationId = "com.resolvecommunity.awaydoomscrollin"
+        // Its own id, so it installs next to (or instead of) the store version
+        // without a signature clash.
+        applicationId = "com.resolvecommunity.awaydoomscrollin.local"
         minSdk = 26
         targetSdk = 36
         versionCode = 13
-        versionName = "1.5.1"
+        versionName = "1.5.1-local"
+        // Only the app's own languages; libraries bring dozens more.
+        resourceConfigurations += listOf("en", "el")
     }
     dependenciesInfo {
         includeInApk = false
@@ -39,16 +34,11 @@ android {
 
     signingConfigs {
         create("release") {
-            if (hasPlayUploadSigning) {
-                storeFile = playUploadKeystoreFile
-                storePassword = playStorePassword
-                keyAlias = playKeyAlias
-                keyPassword = playKeyPassword
-            } else if (hasGithubSigning) {
-                storeFile = githubKeystoreFile
-                storePassword = githubStorePassword
-                keyAlias = githubKeyAlias
-                keyPassword = githubKeyPassword
+            if (hasSigning) {
+                storeFile = keystoreFile
+                storePassword = ksPassword
+                keyAlias = ksAlias
+                keyPassword = ksKeyPassword
             }
         }
     }
@@ -63,9 +53,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            if (hasPlayUploadSigning || hasGithubSigning) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            if (hasSigning) signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -75,14 +63,6 @@ android {
     }
     lint {
         abortOnError = true
-    }
-    bundle {
-        // The language is chosen inside the app, not only from the phone. Play
-        // would otherwise install just the phone's language and the others
-        // would fall back to English.
-        language {
-            enableSplit = false
-        }
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
@@ -96,21 +76,6 @@ android {
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.1"
     }
-
-    val verifyReleaseSigningInputs = tasks.register("verifyReleaseSigningInputs") {
-        group = "verification"
-        description = "Prevents release artifacts from being created without a configured signing key."
-        doLast {
-            check(hasPlayUploadSigning || hasGithubSigning) {
-                "Release signing is not configured. Provide the Play upload key (preferred for AAB) " +
-                    "or the GitHub release key and its matching environment variables."
-            }
-        }
-    }
-    tasks.matching { it.name == "packageReleaseBundle" }
-        .configureEach {
-            dependsOn(verifyReleaseSigningInputs)
-        }
 }
 
 tasks.withType<Test>().configureEach {
@@ -131,4 +96,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.test:core:1.5.0")
     testImplementation("org.robolectric:robolectric:4.12.2")
+    // Renders the screens to images in a JVM test (ScreenshotTest), for design review.
+    testImplementation(platform("androidx.compose:compose-bom:2023.10.01"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

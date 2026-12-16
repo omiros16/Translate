@@ -57,25 +57,10 @@ internal object SupportDiagnostics {
         scheduleFlush(appContext)
     }
 
-    /**
-     * Off on a new installation until the user turns it on in About. An
-     * installation updated from 1.4.x that never touched the switch keeps the
-     * log it was told about (on); the choice is then saved, so it is decided
-     * only once.
-     */
-    fun isEnabled(context: Context): Boolean = enabledCache ?: run {
-        val app = context.applicationContext
-        val prefs = app.getSharedPreferences(ProtectionPreferences.PREFS_NAME, Context.MODE_PRIVATE)
-        if (!prefs.contains(KEY_ENABLED)) {
-            val updated = runCatching {
-                val info = app.packageManager.getPackageInfo(app.packageName, 0)
-                info.lastUpdateTime > info.firstInstallTime
-            }.getOrDefault(false)
-            val existingUser = updated && prefs.getBoolean("onboarding_completed", false)
-            prefs.edit().putBoolean(KEY_ENABLED, SupportLogDefault.enabledFor(existingUser)).apply()
-        }
-        prefs.getBoolean(KEY_ENABLED, false)
-    }.also { enabledCache = it }
+    /** Off until the user turns it on in Settings. */
+    fun isEnabled(context: Context): Boolean = enabledCache
+        ?: context.applicationContext.getSharedPreferences(ProtectionPreferences.PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ENABLED, false).also { enabledCache = it }
 
     /**
      * Turning the log off also deletes what it holds: off means nothing about
@@ -183,15 +168,24 @@ internal object SupportDiagnostics {
             .registerOnSharedPreferenceChangeListener(listener)
     }
 
+    /** How many events the log holds now (reads the file the first time). */
+    fun entryCount(context: Context): Int {
+        val now = System.currentTimeMillis()
+        return synchronized(lock) {
+            ensureLoaded(context.applicationContext, now)
+            buffer.entries(now).size
+        }
+    }
+
     /** The full text the user copies: a header, then one readable line per event. */
-    fun buildReport(context: Context, english: Boolean): String {
+    fun buildReport(context: Context): String {
         val appContext = context.applicationContext
         val now = System.currentTimeMillis()
         val entries = synchronized(lock) {
             ensureLoaded(appContext, now)
             buffer.entries(now)
         }
-        return SupportLogFormatter.render(entries, english, header(appContext, english, now))
+        return SupportLogFormatter.render(entries, header(appContext, now))
     }
 
     fun clear(context: Context) {
@@ -238,7 +232,7 @@ internal object SupportDiagnostics {
 
     private fun file(context: Context) = File(context.filesDir, FILE_PATH)
 
-    private fun header(context: Context, en: Boolean, now: Long): List<String> {
+    private fun header(context: Context, now: Long): List<String> {
         val prefs = context.getSharedPreferences(ProtectionPreferences.PREFS_NAME, Context.MODE_PRIVATE)
         val created = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(now))
         val metrics = context.resources.displayMetrics
@@ -247,16 +241,11 @@ internal object SupportDiagnostics {
         val serviceState = runCatching { ProtectionServiceStatus.read(context) }
             .getOrDefault(ProtectionServiceState.OFF)
         val master = ProtectionServiceStatus.masterSwitch(context)?.toString() ?: "?"
-        val permissionEn = when (serviceState) {
+        val permission = when (serviceState) {
             ProtectionServiceState.RUNNING -> "on"
             ProtectionServiceState.OFF -> "off"
             ProtectionServiceState.LISTED_NOT_RUNNING -> "on in Settings, but not running"
         } + " (master switch $master)"
-        val permissionTr = when (serviceState) {
-            ProtectionServiceState.RUNNING -> "açık"
-            ProtectionServiceState.OFF -> "kapalı"
-            ProtectionServiceState.LISTED_NOT_RUNNING -> "ayarlarda açık ama çalışmıyor"
-        } + " (ana anahtar $master)"
         // Phones that stop protection in the background usually do it through
         // battery optimization or a background restriction on the app.
         val batteryUnrestricted = runCatching {
@@ -269,67 +258,40 @@ internal object SupportDiagnostics {
         fun state(value: Boolean?, yes: String, no: String) = when (value) {
             true -> yes
             false -> no
-            null -> if (en) "unknown" else "bilinmiyor"
+            null -> "unknown"
         }
-        val batteryLine = if (en) {
+        val batteryLine =
             "Battery optimization: ${state(batteryUnrestricted, "off (unrestricted)", "on (Android may stop protection)")}" +
                 " · Background restriction: ${state(backgroundRestricted, "on", "off")}"
-        } else {
-            "Pil optimizasyonu: ${state(batteryUnrestricted, "kapalı (kısıtlama yok)", "açık (Android korumayı durdurabilir)")}" +
-                " · Arka plan kısıtlaması: ${state(backgroundRestricted, "var", "yok")}"
-        }
         fun version(pkg: String): String = runCatching {
             @Suppress("DEPRECATION")
             context.packageManager.getPackageInfo(pkg, 0).versionName
-        }.getOrNull() ?: if (en) "not installed" else "yüklü değil"
+        }.getOrNull() ?: "not installed"
         fun protection(app: ProtectedApp, withMode: Boolean): String {
-            if (!ProtectionPreferences.isEnabled(prefs, app)) return if (en) "off" else "kapalı"
-            val on = if (en) "on" else "açık"
+            if (!ProtectionPreferences.isEnabled(prefs, app)) return "off"
+            val on = "on"
             if (!withMode) return on
             val mode = when (ProtectionPreferences.getMode(prefs, app)) {
-                ProtectionMode.BALANCED -> if (en) "Balanced" else "Dengeli"
-                ProtectionMode.STRICT -> if (en) "Strict" else "Sert"
+                ProtectionMode.BALANCED -> "Balanced"
+                ProtectionMode.STRICT -> "Strict"
             }
             return "$on ($mode)"
         }
         val appVersion = version(context.packageName)
-        val tiktok = InstalledApps.installedPackage(context, ProtectedApp.TIKTOK) ?: TIKTOK
-        val language = appLanguage(prefs, en)
+        val language = Locale.getDefault().getDisplayLanguage(Locale.ENGLISH)
         val screen = "${metrics.widthPixels}x${metrics.heightPixels}"
         val phone = "${Build.MANUFACTURER} ${Build.MODEL}"
         val android = "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
-        return if (en) listOf(
+        return listOf(
             "AwayDoomscrollin' troubleshooting log ($created)",
             "App version: $appVersion · Phone: $phone · $android",
-            "Instagram ${version(INSTAGRAM)} · TikTok ${version(tiktok)} · YouTube ${version(YOUTUBE)}",
-            "Protection: Instagram ${protection(ProtectedApp.INSTAGRAM, true)} · TikTok ${protection(ProtectedApp.TIKTOK, false)} · YouTube ${protection(ProtectedApp.YOUTUBE, true)}",
-            "Accessibility permission: $permissionEn · Screen: $screen · App language: $language",
-            batteryLine
-        ) else listOf(
-            "AwayDoomscrollin' sorun giderme kaydı ($created)",
-            "Uygulama sürümü: $appVersion · Telefon: $phone · $android",
-            "Instagram ${version(INSTAGRAM)} · TikTok ${version(tiktok)} · YouTube ${version(YOUTUBE)}",
-            "Koruma: Instagram ${protection(ProtectedApp.INSTAGRAM, true)} · TikTok ${protection(ProtectedApp.TIKTOK, false)} · YouTube ${protection(ProtectedApp.YOUTUBE, true)}",
-            "Erişilebilirlik izni: $permissionTr · Ekran: $screen · Uygulama dili: $language",
+            "Instagram ${version(INSTAGRAM)} · YouTube ${version(YOUTUBE)}",
+            "Protection: Instagram ${protection(ProtectedApp.INSTAGRAM, true)} · YouTube ${protection(ProtectedApp.YOUTUBE, true)}",
+            "Accessibility permission: $permission · Screen: $screen · Phone language: $language",
             batteryLine
         )
     }
 
-    // The log is read by support, so the language is named in the log's own
-    // language (English or Turkish), not in the app's.
-    private fun appLanguage(prefs: android.content.SharedPreferences, en: Boolean): String {
-        val code = prefs.getString("app_language", null) ?: Locale.getDefault().language
-        return Locale(code).getDisplayLanguage(if (en) Locale.ENGLISH else Locale("tr"))
-            .ifBlank { code }
-    }
-
     private const val INSTAGRAM = "com.instagram.android"
-    private const val TIKTOK = "com.zhiliaoapp.musically"
     private const val YOUTUBE = "com.google.android.youtube"
-}
-
-/** Whether the troubleshooting log starts on, for a switch the user never touched. */
-internal object SupportLogDefault {
-    /** On only for an installation that already had it on before 1.5.0. */
-    fun enabledFor(updatedExistingUser: Boolean): Boolean = updatedExistingUser
 }

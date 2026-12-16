@@ -41,16 +41,6 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
-# Backend Server Scripts (PRIVATE)
-/server/
-
-
-# Internal Developer Tools & Docs
-rewrite_ui.py
-play_store_submission_guide.md
-browser-extension/
-
-
 # Root-level testing artifacts (device dumps & screenshots)
 /*.png
 /*.jpg

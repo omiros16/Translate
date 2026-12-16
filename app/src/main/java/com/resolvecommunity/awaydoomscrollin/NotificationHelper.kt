@@ -31,20 +31,14 @@ object NotificationHelper {
     private const val TAG = "NotificationHelper"
     private val VIBRATION_PATTERN = longArrayOf(0, 250, 150, 250)
 
-    // Notification channels freeze their name/description/vibration at first creation.
-    // The id therefore carries the version and the language code so updates get a
-    // freshly configured channel instead of keeping the previous settings.
+    // Notification channels freeze their name at first creation, so the id
+    // carries the language code: a phone switched to another language gets
+    // channels named in it.
     /** Silent status channel: protection active, an app's protection turned off. */
-    fun statusChannelId(language: AppLanguage) = "shield_status_v5_${language.code}"
+    fun statusChannelId(language: AppLanguage) = "shield_status_${language.code}"
 
     /** Vibrating channel for "protection is not running" only. */
-    fun alertChannelId(language: AppLanguage) = "shield_alert_v5_${language.code}"
-
-    /** Channels of earlier versions; their vibration settings can no longer be changed. */
-    private fun legacyChannelIds(): List<String> =
-        listOf("shield_status_silent_v2_en", "shield_status_silent_v2_tr",
-            "shield_status_v3_en", "shield_status_v3_tr") +
-            AppLanguage.entries.map { "shield_status_v4_${it.code}" }
+    fun alertChannelId(language: AppLanguage) = "shield_alert_${language.code}"
 
     private fun ensureChannels(
         notificationManager: android.app.NotificationManager,
@@ -72,10 +66,9 @@ object NotificationHelper {
         notificationManager.createNotificationChannel(status)
         notificationManager.createNotificationChannel(alert)
 
-        // Remove earlier channels, and these channels in other languages, so the
-        // system settings list them once, in the language in use.
+        // Remove these channels in the other language, so the system settings
+        // list them once, in the language in use.
         runCatching {
-            legacyChannelIds().forEach(notificationManager::deleteNotificationChannel)
             AppLanguage.entries.filter { it != language }.forEach {
                 notificationManager.deleteNotificationChannel(statusChannelId(it))
                 notificationManager.deleteNotificationChannel(alertChannelId(it))
@@ -98,8 +91,7 @@ object NotificationHelper {
     ): android.app.Notification {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
 
-        val prefs = context.getSharedPreferences("away_doomscroll_prefs", Context.MODE_PRIVATE)
-        val language = appLanguage(prefs)
+        val language = AppText.language()
         ensureChannels(notificationManager, language)
         val vibrates = StatusNotificationPolicy.vibrates(notificationId, quiet)
         val channelId = if (vibrates) alertChannelId(language) else statusChannelId(language)

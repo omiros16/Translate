@@ -147,11 +147,28 @@ object AccessibilityStreakPolicy {
     }
 
     /**
-     * Called when AntiScrollService successfully connects to the system.
+     * When protection stopped, for a stop the service may not have seen: a
+     * phone that ends the app's process calls neither onUnbind nor onDestroy,
+     * so no stop time is saved. The last heartbeat is then the best evidence
+     * of when protection was last alive.
      */
-    fun onServiceConnected(context: Context, now: Long = System.currentTimeMillis()): Boolean {
-        val prefs = context.getSharedPreferences(ProtectionPreferences.PREFS_NAME, Context.MODE_PRIVATE)
+    fun stoppedSince(prefs: SharedPreferences, now: Long): Long {
         val disabledSince = prefs.getLong(KEY_ACCESSIBILITY_DISABLED_SINCE_MS, 0L)
+        if (disabledSince > 0L) return disabledSince
+        val lastHeartbeat = prefs.getLong(KEY_LAST_ACCESSIBILITY_HEARTBEAT_MS, 0L)
+        return if (lastHeartbeat in 1..now) lastHeartbeat else 0L
+    }
+
+    /**
+     * Called when AntiScrollService connects. The service may have been dead
+     * for days without anyone noticing (see [stoppedSince]); those days must
+     * not count toward the streak.
+     */
+    fun onServiceConnected(context: Context, now: Long = System.currentTimeMillis()): Boolean =
+        onServiceConnected(context.getSharedPreferences(ProtectionPreferences.PREFS_NAME, Context.MODE_PRIVATE), now)
+
+    fun onServiceConnected(prefs: SharedPreferences, now: Long): Boolean {
+        val disabledSince = stoppedSince(prefs, now)
         val currentStreak = prefs.getInt(KEY_STREAK_DAYS, 0)
         val decision = evaluateStreakReset(now, disabledSince, currentStreak)
 
@@ -201,6 +218,8 @@ object AccessibilityStreakPolicy {
         val currentStreak = prefs.getInt(KEY_STREAK_DAYS, 0)
 
         if (isAccessibilityActive) {
+            // Running now and seen running by the app: a stale heartbeat here
+            // only means the phone slept, so it is not taken as a stop.
             val decision = evaluateStreakReset(now, disabledSince, currentStreak)
             val editor = prefs.edit()
                 .remove(KEY_ACCESSIBILITY_DISABLED_SINCE_MS)
@@ -210,8 +229,7 @@ object AccessibilityStreakPolicy {
             return decision.shouldReset
         } else {
             if (disabledSince <= 0L) {
-                val lastHeartbeat = prefs.getLong(KEY_LAST_ACCESSIBILITY_HEARTBEAT_MS, 0L)
-                val effectiveDisabledSince = if (lastHeartbeat in 1..now) lastHeartbeat else now
+                val effectiveDisabledSince = stoppedSince(prefs, now).takeIf { it > 0L } ?: now
                 val decision = evaluateStreakReset(now, effectiveDisabledSince, currentStreak)
                 val editor = prefs.edit().putLong(KEY_ACCESSIBILITY_DISABLED_SINCE_MS, effectiveDisabledSince)
                 if (decision.shouldReset) {

@@ -22,9 +22,7 @@ import android.view.WindowInsets
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
-import java.text.SimpleDateFormat
 import java.util.ArrayDeque
-import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
@@ -36,9 +34,9 @@ class AntiScrollService : AccessibilityService() {
         private const val REEL_WINDOW_REBIND_MS = 3_000L
         /** Support log: only stalls a user could notice. */
         private const val SUPPORT_SLOW_MS = 500L
+        private const val HEARTBEAT_WRITE_MS = 10 * 60_000L
         /** Stand-in destination for a focused window the service cannot read. */
         private const val UNREADABLE_FOREGROUND = "unreadable.foreground"
-        private const val TIKTOK_PACKAGE = "com.zhiliaoapp.musically"
         private const val YOUTUBE_PACKAGE = "com.google.android.youtube"
         private const val YOUTUBE_SOURCE_PATH_DEPTH = 24
         private const val INSTAGRAM_EXIT_TREE_QUIET_MS = 220L
@@ -321,8 +319,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             requeueFastNotificationBack()
         }
     }
-    private var lastTikTokExitTime = 0L
-    private var lastTikTokTopTabCheckMs = 0L
     private val youtubeShortsSession = YouTubeShortsSession()
     private val youtubeBlockedAttempt = BlockedAttemptCounter()
     private val instagramBlockedAttempt = BlockedAttemptCounter()
@@ -351,7 +347,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     private var youtubeSurfaceScanScheduled = false
     private var youtubeSurfaceScanAt = 0L
     private var lastPackage = ""
-    private var instagramSessionStartedAt = 0L
     private var lastInstagramScreen = InstagramScreen.UNKNOWN
     private val instagramStateMachine = InstagramProtectionStateMachine()
     private val instagramBalancedProfilePost = InstagramBalancedProfilePostSession()
@@ -1362,7 +1357,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         if (event == null || !AccessibilityConsent.isAccepted(this)) return
         maybeRecordHeartbeat()
 
-        val reportedPackage = ProtectedApp.canonicalPackage(event.packageName?.toString())
+        val reportedPackage = event.packageName?.toString()
         if (reportedPackage != null && event.windowId >= 0) {
             windowPackages[event.windowId] = reportedPackage
         }
@@ -1467,7 +1462,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         updateInstagramStructuralNodeAccess(packageName == INSTAGRAM_PACKAGE)
         val returningToInstagram = packageName == INSTAGRAM_PACKAGE && lastPackage != INSTAGRAM_PACKAGE
         val returningToYouTube = packageName == YOUTUBE_PACKAGE && lastPackage != YOUTUBE_PACKAGE
-        // Suspend once when Instagram is left, not for every YouTube/TikTok
+        // Suspend once when Instagram is left, not for every YouTube
         // event: each call also queued a delayed recovery probe with a remote
         // root query, so a stream of events stacked dozens of them on the
         // main looper and delayed every other app's protection.
@@ -1477,11 +1472,11 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         }
         // The focused-window probe is two remote calls. It only matters while
         // YouTube protection still has state to reset or the event did not
-        // come from a tracked app; Instagram/TikTok events paid it every time.
+        // come from a tracked app; Instagram events paid it every time.
         val youtubeNeedsForegroundProbe = packageName != YOUTUBE_PACKAGE &&
             (lastPackage == YOUTUBE_PACKAGE || youtubeOverlay.hasVisibleWindows ||
                 youtubeOverlay.isSystemUiSuspended ||
-                (packageName != INSTAGRAM_PACKAGE && packageName != TIKTOK_PACKAGE))
+                packageName != INSTAGRAM_PACKAGE)
         val activeRootPackage = if (youtubeNeedsForegroundProbe) {
             focusedNonOverlayPackage()
                 ?: rootInActiveWindow?.packageName?.toString()
@@ -1523,7 +1518,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
 
         when (packageName) {
             INSTAGRAM_PACKAGE -> handleInstagram(event)
-            TIKTOK_PACKAGE -> handleTikTok(event)
             YOUTUBE_PACKAGE -> handleYouTube(event)
             else -> {
                 if (activeRootPackage == YOUTUBE_PACKAGE) {
@@ -1685,8 +1679,14 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         }
     }
 
+    /**
+     * Proof that protection is alive, for the streak. Written at most every
+     * [HEARTBEAT_WRITE_MS] (each write rewrites the preferences file), from
+     * events and from the watchdog tick, so a day without Instagram or
+     * YouTube still leaves one.
+     */
     private fun maybeRecordHeartbeat(now: Long = System.currentTimeMillis()) {
-        if (now - lastHeartbeatMs >= 60_000L) {
+        if (now - lastHeartbeatMs >= HEARTBEAT_WRITE_MS) {
             lastHeartbeatMs = now
             AccessibilityStreakPolicy.recordHeartbeat(this, now)
         }
@@ -6399,194 +6399,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         return signals
     }
 
-    private fun handleTikTok(event: AccessibilityEvent) {
-        when (event.eventType) {
-            AccessibilityEvent.TYPE_VIEW_CLICKED -> maybeSnapBackFromBlockedTopTab(force = true)
-            AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
-                val direction = scrollDirection(event)
-                if (!ScrollEventPolicy.mayBeVertical(direction) || !handleTikTokScroll(event, direction)) {
-                    maybeSnapBackFromBlockedTopTab()
-                }
-            }
-            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> maybeSnapBackFromBlockedTopTab()
-            else -> Unit
-        }
-    }
-
-    /** Returns true when the event was a feed swipe (exited or still in cooldown). */
-    private fun handleTikTokScroll(event: AccessibilityEvent, direction: ScrollDirection): Boolean {
-        val protectionEnabled = ProtectionPreferences.isEnabled(this, ProtectedApp.TIKTOK)
-        if (!protectionEnabled) return false
-        // The scrolled container itself identifies a feed swipe; no label or
-        // obfuscated id is read, so this works in every UI language.
-        val source = event.source ?: return false
-        val bounds = Rect().also(source::getBoundsInScreen)
-        val screen = currentDisplayBounds()
-        val feedSwipe = TikTokSurfacePolicy.isFeedSwipe(
-            className = event.className,
-            idFragment = compactId(source.viewIdResourceName),
-            direction = direction,
-            top = bounds.top,
-            width = bounds.width(),
-            height = bounds.height(),
-            screenWidth = screen.width(),
-            screenHeight = screen.height()
-        )
-        if (!feedSwipe) return false
-        val packageInForeground = ProtectedApp.TIKTOK.owns(rootInActiveWindow?.packageName?.toString())
-        if (!TikTokInterventionPolicy.shouldExit(
-                protectionEnabled = protectionEnabled,
-                isScrollEvent = true,
-                packageInForeground = packageInForeground,
-                isVerticalScroll = true,
-                isSafeSurface = false
-            )
-        ) {
-            return false
-        }
-
-        val now = System.currentTimeMillis()
-        if (!TikTokInterventionPolicy.cooldownElapsed(now, lastTikTokExitTime)) return true
-
-        val accepted = performGlobalAction(GLOBAL_ACTION_BACK)
-        SupportDiagnostics.record(this, SupportEvent.TIKTOK, mapOf("what" to "feed", "ok" to accepted))
-        if (accepted) {
-            lastTikTokExitTime = now
-            recordIntervention(TIKTOK_PACKAGE, now)
-            scheduleTikTokFeedExitRetry()
-        } else {
-            // Do not count a block that Android rejected; the next scroll event may retry.
-            Log.w(TAG, "TIKTOK_EXIT_REJECTED")
-        }
-        return true
-    }
-
-    private fun scheduleTikTokFeedExitRetry() {
-        mainHandler.removeCallbacks(tikTokFeedExitRetry)
-        mainHandler.postDelayed(tikTokFeedExitRetry, TikTokInterventionPolicy.EXIT_RETRY_DELAY_MS)
-    }
-
-    // TikTok may swallow the first Back as an "exit app" confirmation; verify the feed is
-    // still foregrounded and press Back once more so the first scroll deterministically exits.
-    // A video opened from a profile or search returns there after the first Back instead.
-    private val tikTokFeedExitRetry = Runnable {
-        val root = rootInActiveWindow ?: return@Runnable
-        if (!ProtectedApp.TIKTOK.owns(root.packageName?.toString())) return@Runnable
-        if (scanTikTokLayout(root).feedPagerVisible) {
-            performGlobalAction(GLOBAL_ACTION_BACK)
-        }
-    }
-
-    // Only For You may be browsed among the Home top tabs. Clicks and surface changes are
-    // checked with a small throttle; when another top tab ends up selected, select For You.
-    private fun maybeSnapBackFromBlockedTopTab(force: Boolean = false) {
-        val root = rootInActiveWindow ?: return
-        if (!ProtectedApp.TIKTOK.owns(root.packageName?.toString())) return
-        if (!ProtectionPreferences.isEnabled(this, ProtectedApp.TIKTOK)) return
-        val now = System.currentTimeMillis()
-        if (!force && !TikTokInterventionPolicy.topTabCheckElapsed(now, lastTikTokTopTabCheckMs)) {
-            return
-        }
-        lastTikTokTopTabCheckMs = now
-
-        val layout = scanTikTokLayout(root)
-        val target = TikTokSurfacePolicy.snapBackTarget(
-            layout.selectedTopTab, layout.topTabs.size, layout.homeTabSelected) ?: return
-        var current: AccessibilityNodeInfo? = layout.topTabs[target]
-        repeat(3) {
-            val candidate = current ?: return
-            if (candidate.isClickable) {
-                if (candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                    SupportDiagnostics.record(this, SupportEvent.TIKTOK, mapOf("what" to "tab"))
-                    recordIntervention(TIKTOK_PACKAGE, System.currentTimeMillis())
-                    Log.d(TAG, "TIKTOK_TOP_TAB_SNAP_BACK from=${layout.selectedTopTab} to=$target")
-                }
-                return
-            }
-            current = candidate.parent
-        }
-    }
-
-    private class TikTokLayout(
-        val feedPagerVisible: Boolean,
-        val homeTabSelected: Boolean,
-        val topTabs: List<AccessibilityNodeInfo>,
-        val selectedTopTab: Int
-    )
-
-    /**
-     * One bounded walk for the structure both checks need: whether a fullscreen
-     * short-video pager is visible, whether the bottom bar's first item (Home)
-     * is selected, and the top feed tab strip (the horizontal scroller near the
-     * top of the screen) with its selected position.
-     */
-    private fun scanTikTokLayout(root: AccessibilityNodeInfo): TikTokLayout {
-        val started = SystemClock.uptimeMillis()
-        val screen = currentDisplayBounds()
-        val bounds = Rect()
-        var feedPagerVisible = false
-        var homeTabSelected = false
-        var bottomBarSeen = false
-        var tabs: List<AccessibilityNodeInfo> = emptyList()
-        var selected = -1
-        val pending = ArrayDeque<AccessibilityNodeInfo>()
-        pending.add(root)
-        var visited = 0
-
-        while (pending.isNotEmpty() && visited < MAX_TREE_NODES) {
-            val node = pending.removeFirst()
-            visited++
-            if (!node.isVisibleToUser) continue
-            node.getBoundsInScreen(bounds)
-            if (!bottomBarSeen && node.childCount in 4..6 &&
-                bounds.top >= screen.height() * 0.85
-            ) {
-                val items = (0 until node.childCount).mapNotNull(node::getChild)
-                if (TikTokSurfacePolicy.isBottomBar(bounds.top, bounds.width(),
-                        items.count { it.isClickable }, screen.width(), screen.height())
-                ) {
-                    bottomBarSeen = true
-                    homeTabSelected = items.firstOrNull()?.let(::isTikTokTabSelected) == true
-                }
-            }
-            // Class only: the horizontal tab pagers share the readable
-            // `viewpager` id but report an obfuscated class.
-            val isFeedPager = node.isScrollable &&
-                TikTokSurfacePolicy.isPagerClass(node.className) &&
-                TikTokSurfacePolicy.isFeedPagerBounds(
-                    bounds.top, bounds.width(), bounds.height(), screen.width(), screen.height())
-            if (isFeedPager) feedPagerVisible = true
-            if (tabs.isEmpty() && node.className?.toString()?.contains("HorizontalScrollView") == true &&
-                TikTokSurfacePolicy.isTopTabStrip(bounds.top, screen.height())
-            ) {
-                val row = if (node.childCount == 1) node.getChild(0) else node
-                if (row != null) {
-                    tabs = (0 until row.childCount).mapNotNull(row::getChild)
-                    selected = tabs.indexOfFirst(::isTikTokTabSelected)
-                }
-            }
-            // Every child read waits for TikTok's UI thread while a video plays
-            // (up to 2 s per walk on a Galaxy S9+), so stop once all three are
-            // known and never enter the video pages: they hold each video's own
-            // controls, not the top tabs or the bottom bar.
-            if (TikTokSurfacePolicy.layoutWalkComplete(feedPagerVisible, bottomBarSeen, tabs.size)) break
-            if (isFeedPager) continue
-            for (index in 0 until node.childCount) {
-                node.getChild(index)?.let(pending::addLast)
-            }
-        }
-        return TikTokLayout(feedPagerVisible, homeTabSelected, tabs, selected)
-    }
-
-    private fun isTikTokTabSelected(tab: AccessibilityNodeInfo): Boolean {
-        if (tab.isSelected) return true
-        for (index in 0 until tab.childCount) {
-            if (tab.getChild(index)?.isSelected == true) return true
-        }
-        return false
-    }
-
     /**
      * Balanced leaves Subscriptions open, and in YouTube's 2026 layout it is a
      * page of the same horizontal pager as Home and Music. Its curtain only
@@ -9318,91 +9130,21 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
 
     private fun recordIntervention(targetPackage: String, now: Long) {
         val prefs = getSharedPreferences(ProtectionPreferences.PREFS_NAME, Context.MODE_PRIVATE)
-        val appName = when (targetPackage) {
-            TIKTOK_PACKAGE -> "TikTok"
-            YOUTUBE_PACKAGE -> "YouTube Shorts"
-            else -> "Instagram Reels & Feed" // stored, read back only as "Instagram"
-        }
-
-        val currentDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now))
-        val dailyBlocksKey = "blocks_$currentDate"
-        val appBlocksKey = when (targetPackage) {
-            TIKTOK_PACKAGE -> "blocks_tiktok"
-            YOUTUBE_PACKAGE -> "blocks_youtube"
-            else -> "blocks_instagram"
-        }
-        val dailyAppKey = when (targetPackage) {
-            TIKTOK_PACKAGE -> "blocks_${currentDate}_tiktok"
-            YOUTUBE_PACKAGE -> "blocks_${currentDate}_youtube"
-            else -> "blocks_${currentDate}_instagram"
-        }
-
-        val currentBlocks = prefs.getInt("total_blocks", 0)
-        val currentDailyBlocks = prefs.getInt(dailyBlocksKey, 0)
-        val currentAppBlocks = prefs.getInt(appBlocksKey, 0)
-        val currentDailyAppBlocks = prefs.getInt(dailyAppKey, 0)
-        val currentXp = prefs.getLong("user_xp", 150L)
-
-        val hour = SimpleDateFormat("HH", Locale.US).format(Date(now))
-        val hourlyBlocksKey = "blocks_${currentDate}_hour_$hour"
-        val currentHourlyBlocks = prefs.getInt(hourlyBlocksKey, 0)
-
-        val time = SimpleDateFormat("HH:mm", Locale.US).format(Date(now))
-        val appDailyCount = currentDailyAppBlocks + 1
-        // The 4th field (epoch ms) lets the list say which day; older
-        // three-field entries are still read and shown with the time only.
-        val newLog = "$time|$appName|$appDailyCount|$now"
-        val previousLogs = prefs.getString("recent_shield_logs", "").orEmpty()
-        val updatedLogs = buildList {
-            add(newLog)
-            if (previousLogs.isNotEmpty()) addAll(previousLogs.split(';'))
-        }.take(10).joinToString(";")
-
+        val app = if (targetPackage == YOUTUBE_PACKAGE) ProtectedApp.YOUTUBE else ProtectedApp.INSTAGRAM
         val editor = prefs.edit()
-            .putInt("total_blocks", currentBlocks + 1)
-            .putLong("user_xp", currentXp + 3L)
-            .putInt(dailyBlocksKey, currentDailyBlocks + 1)
-            .putInt(appBlocksKey, currentAppBlocks + 1)
-            .putInt(dailyAppKey, currentDailyAppBlocks + 1)
-            .putInt(hourlyBlocksKey, currentHourlyBlocks + 1)
-            .putString("recent_shield_logs", updatedLogs)
             .putLong(AccessibilityStreakPolicy.KEY_LAST_ACCESSIBILITY_HEARTBEAT_MS, now)
             .remove(AccessibilityStreakPolicy.KEY_ACCESSIBILITY_DISABLED_SINCE_MS)
-        // Blocks no longer drive the streak; this only counts today if nothing else has yet.
+        BlockStats.record(prefs, editor, app, now)
+        // Blocks do not drive the streak; this only counts today if nothing else has yet.
         AccessibilityStreakPolicy.putProtectedDay(prefs, editor, now)
         editor.apply()
-
-        // This remains a no-op unless the user explicitly enabled telemetry.
-        TelemetryManager.sendTelemetryAsync(this)
     }
 
     private fun trackPackageTransition(packageName: String) {
         if (packageName == lastPackage) return
-
-        val now = System.currentTimeMillis()
         if (lastPackage == YOUTUBE_PACKAGE && packageName != YOUTUBE_PACKAGE) {
             youtubeShortsSession.clear()
         }
-        if (lastPackage == INSTAGRAM_PACKAGE && instagramSessionStartedAt > 0L) {
-            val prefs = getSharedPreferences(ProtectionPreferences.PREFS_NAME, Context.MODE_PRIVATE)
-            val currentDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now))
-            val savedDate = prefs.getString("instagram_time_day", "")
-            val previous = if (savedDate == currentDate) {
-                prefs.getLong("instagram_daily_time_ms", 0L)
-            } else {
-                0L
-            }
-            prefs.edit()
-                .putLong("instagram_daily_time_ms", previous + (now - instagramSessionStartedAt))
-                .putString("instagram_time_day", currentDate)
-                .apply()
-            instagramSessionStartedAt = 0L
-        }
-
-        if (packageName == INSTAGRAM_PACKAGE) {
-            instagramSessionStartedAt = now
-        }
-
         lastPackage = packageName
     }
 
@@ -10772,10 +10514,8 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     }
 
 
-    private fun isEnglish(): Boolean {
-        val prefs = getSharedPreferences(ProtectionPreferences.PREFS_NAME, Context.MODE_PRIVATE)
-        return getAppLanguage(prefs) != "tr"
-    }
+    /** Curtains are built in the phone's language; a change of it rebuilds them. */
+    private fun isEnglish(): Boolean = AppText.language() == AppLanguage.EN
 
     private var serviceShutdownNotified = false
 
@@ -10783,6 +10523,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     private val watchdogHeartbeat = object : Runnable {
         override fun run() {
             ProtectionWatchdog.heartbeat(this@AntiScrollService)
+            maybeRecordHeartbeat()
             mainHandler.postDelayed(this, ProtectionWatchdog.HEARTBEAT_MS)
         }
     }
@@ -10837,7 +10578,6 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     private fun supportAppName(packageName: String?): String = when (packageName) {
         INSTAGRAM_PACKAGE -> "instagram"
         YOUTUBE_PACKAGE -> "youtube"
-        TIKTOK_PACKAGE -> "tiktok"
         else -> "other"
     }
 

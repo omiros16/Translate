@@ -18,10 +18,8 @@ internal enum class ScrollDirection {
  * Direction of a TYPE_VIEW_SCROLLED event.
  *
  * A view that scrolled through onScrollChanged sets both deltas (Android 9+);
- * a pager that only announces its page leaves them at -1. On a Galaxy S9+
- * (Android 10, TikTok 47.6.3) both the vertical video pager and the
- * horizontal top-tab pager sent -1/-1, so such an event says nothing about
- * the direction by itself.
+ * a pager that only announces its page leaves them at -1, so such an event
+ * says nothing about the direction by itself.
  */
 internal object ScrollEventPolicy {
     const val UNDEFINED_DELTA = -1
@@ -39,14 +37,6 @@ internal object ScrollEventPolicy {
             ScrollDirection.PAGE_CHANGE
         } else ScrollDirection.NONE
     }
-
-    /**
-     * TikTok's routing: anything but a known horizontal or still scroll may be
-     * a feed swipe; [TikTokSurfacePolicy.isFeedSwipe] then checks the pager.
-     */
-    fun mayBeVertical(direction: ScrollDirection): Boolean =
-        direction == ScrollDirection.VERTICAL || direction == ScrollDirection.UNDEFINED ||
-            direction == ScrollDirection.PAGE_CHANGE
 
     /**
      * A move to the next YouTube Short. Galaxy S9+ (Android 10, YouTube

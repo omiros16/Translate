@@ -3,30 +3,9 @@ package com.resolvecommunity.awaydoomscrollin
 import android.content.Context
 import android.content.SharedPreferences
 
-enum class ProtectedApp(
-    val packageName: String,
-    val preferenceKey: String,
-    /** The same app published under another package name in some regions. */
-    val alternatePackages: List<String> = emptyList()
-) {
-    INSTAGRAM("com.instagram.android", "is_instagram_enabled"),
-    // TikTok in Korea, Japan and Southeast Asia ("trill") is the same app under
-    // another package name. TikTok Lite is a different app and is not covered.
-    TIKTOK("com.zhiliaoapp.musically", "is_tiktok_enabled", listOf("com.ss.android.ugc.trill")),
-    YOUTUBE("com.google.android.youtube", "is_youtube_enabled");
-
-    val packageNames: List<String> = listOf(packageName) + alternatePackages
-
-    fun owns(pkg: String?): Boolean = pkg == packageName || (pkg != null && pkg in alternatePackages)
-
-    companion object {
-        // Read for every accessibility event: one map lookup, nothing allocated.
-        private val mainPackageOf: Map<String, String> =
-            entries.flatMap { app -> app.alternatePackages.map { it to app.packageName } }.toMap()
-
-        /** A regional package name becomes the app's main one, so protection treats both alike. */
-        fun canonicalPackage(pkg: String?): String? = pkg?.let { mainPackageOf[it] ?: it }
-    }
+enum class ProtectedApp(val packageName: String, val preferenceKey: String, val displayName: String) {
+    INSTAGRAM("com.instagram.android", "is_instagram_enabled", "Instagram"),
+    YOUTUBE("com.google.android.youtube", "is_youtube_enabled", "YouTube")
 }
 
 enum class ProtectionMode {
@@ -69,9 +48,6 @@ object ProtectionPreferences {
      */
     fun getMode(prefs: SharedPreferences, app: ProtectedApp): ProtectionMode =
         ProtectionMode.fromStored(prefs.getString(modeKey(app), null))
-
-    fun hasStoredMode(prefs: SharedPreferences, app: ProtectedApp): Boolean =
-        prefs.contains(modeKey(app))
 
     fun getMode(context: Context, app: ProtectedApp): ProtectionMode =
         getMode(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE), app)

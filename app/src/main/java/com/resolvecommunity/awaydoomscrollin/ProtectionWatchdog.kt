@@ -98,7 +98,7 @@ internal object ProtectionWatchdog {
                 // A quiet notice with the same id may still be shown; an update
                 // of it would not vibrate (only-alert-once), a new post does.
                 NotificationHelper.cancelShieldNotification(context, StatusNotificationPolicy.STOPPED_ID)
-                if (isXiaomiFamily()) {
+                if (SystemSettings.isXiaomiFamily()) {
                     // Tested on a Xiaomi 14: with Autostart on, Android brings
                     // protection back by itself after HyperOS ends the app.
                     NotificationHelper.showShieldStatusNotification(
@@ -106,10 +106,10 @@ internal object ProtectionWatchdog {
                         AppText.get(R.string.notif_protection_stopped_title),
                         AppText.get(R.string.notif_xiaomi_stopped_text),
                         StatusNotificationPolicy.STOPPED_ID,
-                        openIntent = autostartIntent(context),
+                        openIntent = SystemSettings.autostartIntent(context),
                         actions = listOf(
-                            AppText.get(R.string.main_xiaomi_autostart_button) to autostartIntent(context),
-                            AppText.get(R.string.main_turn_on_protection) to
+                            AppText.get(R.string.action_autostart) to SystemSettings.autostartIntent(context),
+                            AppText.get(R.string.action_turn_on) to
                                 AccessibilitySettingsLink.intent(context, newTask = true)
                         )
                     )
@@ -118,7 +118,7 @@ internal object ProtectionWatchdog {
                         context,
                         AppText.get(R.string.notif_protection_stopped_title),
                         AppText.get(
-                            if (state == ProtectionServiceState.LISTED_NOT_RUNNING) R.string.main_protection_stuck_hint
+                            if (state == ProtectionServiceState.LISTED_NOT_RUNNING) R.string.stuck_hint
                             else R.string.notif_protection_stopped_text
                         ),
                         StatusNotificationPolicy.STOPPED_ID,

@@ -31,7 +31,6 @@ internal enum class SupportEvent(val code: String) {
     YOUTUBE_CURTAIN_SHOWN("yt.curtain"),
     YOUTUBE_CURTAIN_HIDDEN("yt.curtain.off"),
     YOUTUBE_SHORTS("yt.shorts"),
-    TIKTOK("tt"),
     SLOW("slow"),
     /** A curtain made room for a window it must not cover (unknown page, pop-up, other app). */
     STEPPED_ASIDE("aside"),
@@ -168,7 +167,6 @@ internal class SupportLogBuffer(
 internal object SupportLogFormatter {
     fun render(
         entries: List<SupportLogEntry>,
-        english: Boolean,
         header: List<String>,
         timeZone: TimeZone = TimeZone.getDefault()
     ): String {
@@ -177,107 +175,88 @@ internal object SupportLogFormatter {
             header.forEach { appendLine(it) }
             appendLine()
             if (entries.isEmpty()) {
-                appendLine(if (english) "Nothing was recorded in the last 24 hours."
-                    else "Son 24 saatte kaydedilmiş bir olay yok.")
+                appendLine("Nothing was recorded in the last 24 hours.")
             }
             entries.forEach { entry ->
                 append(clock.format(Date(entry.timeMs)))
                 append("  ")
-                appendLine(sentence(entry, english))
+                appendLine(sentence(entry))
             }
         }.trimEnd() + "\n"
     }
 
-    fun sentence(entry: SupportLogEntry, en: Boolean): String {
+    fun sentence(entry: SupportLogEntry): String {
         val f = entry.fields
-        fun screen(key: String) = instagramScreen(f[key], en)
+        fun screen(key: String) = instagramScreen(f[key])
         fun previous(extra: String = ""): String {
             if (f["from"] == null) return ""
-            return (if (en) " (previous screen: " else " (önceki ekran: ") + screen("from") + extra + ")"
+            return (" (previous screen: ") + screen("from") + extra + ")"
         }
         return when (entry.event) {
             SupportEvent.SERVICE_CONNECTED ->
-                if (en) "Protection started" else "Koruma başladı"
+                "Protection started"
             SupportEvent.SERVICE_INTERRUPTED ->
-                if (en) "Android briefly paused protection" else "Android korumayı kısa süreliğine durdurdu"
+                "Android briefly paused protection"
             SupportEvent.SERVICE_UNBOUND ->
-                if (en) "Accessibility permission was turned off or protection lost its connection"
-                else "Erişilebilirlik izni kapatıldı ya da korumanın bağlantısı koptu"
+                "Accessibility permission was turned off or protection lost its connection"
             SupportEvent.SERVICE_DESTROYED ->
-                if (en) "Protection stopped" else "Koruma durdu"
+                "Protection stopped"
             SupportEvent.SERVICE_PREVIOUS_EXIT ->
-                (if (en) "Before this, protection was stopped at ${f["at"]}: " else "Bundan önce koruma ${f["at"]} saatinde durmuştu: ") +
-                    exitCause(f["reason"], en) + exitDescription(f["desc"])
+                ("Before this, protection was stopped at ${f["at"]}: ") +
+                    exitCause(f["reason"]) + exitDescription(f["desc"])
             SupportEvent.SERVICE_STOPPED_BY_PHONE ->
-                (if (en) "Protection was found switched off without being turned off (the app was stopped in the background). Android's reason: "
-                    else "Koruma kapatılmadan kapanmış bulundu (uygulama arka planda durduruldu). Android'in verdiği neden: ") +
-                    exitCause(f["reason"], en) + exitDescription(f["desc"])
-            SupportEvent.SETTINGS_CHANGED -> settings(f, en)
+                ("Protection was found switched off without being turned off (the app was stopped in the background). Android's reason: ") +
+                    exitCause(f["reason"]) + exitDescription(f["desc"])
+            SupportEvent.SETTINGS_CHANGED -> settings(f)
             SupportEvent.DISPLAY_CHANGED ->
-                if (en) "Screen size changed to ${f["w"]}x${f["h"]} (folded, unfolded or rotated)"
-                else "Ekran boyutu ${f["w"]}x${f["h"]} oldu (katlama, açma ya da döndürme)"
+                "Screen size changed to ${f["w"]}x${f["h"]} (folded, unfolded or rotated)"
             SupportEvent.RECENTS_OPENED ->
-                if (en) "Recent apps opened over ${appName(f["app"])}; curtains removed"
-                else "${appName(f["app"])} üstünde son uygulamalar açıldı; perdeler kaldırıldı"
+                "Recent apps opened over ${appName(f["app"])}; curtains removed"
             SupportEvent.RECENTS_CLOSED ->
                 if (f["back"] == "true") {
-                    if (en) "Back in ${appName(f["app"])} from recent apps; protection restored"
-                    else "Son uygulamalardan ${appName(f["app"])}'a dönüldü; koruma yeniden kuruldu"
+                    "Back in ${appName(f["app"])} from recent apps; protection restored"
                 } else {
-                    if (en) "Left recent apps for another app" else "Son uygulamalardan başka bir uygulamaya geçildi"
+                    "Left recent apps for another app"
                 }
             SupportEvent.INSTAGRAM_SCREEN ->
-                "Instagram: ${screen("from")} → ${screen("to")} (${action(f["action"], en)})"
+                "Instagram: ${screen("from")} → ${screen("to")} (${action(f["action"])})"
             SupportEvent.INSTAGRAM_CURTAIN_SHOWN ->
-                (if (en) "Instagram curtain shown: " else "Instagram'da perde açıldı: ") + screen("screen") +
-                    " (" + curtainCause(f["why"], en) + bounds(f) + ")"
+                ("Instagram curtain shown: ") + screen("screen") +
+                    " (" + curtainCause(f["why"]) + bounds(f) + ")"
             SupportEvent.INSTAGRAM_CURTAIN_HIDDEN ->
-                (if (en) "Instagram curtain removed: " else "Instagram'da perde kalktı: ") + screen("screen")
+                ("Instagram curtain removed: ") + screen("screen")
             SupportEvent.INSTAGRAM_RESUME_CURTAIN ->
-                (if (en) "Back in Instagram; the last screen's curtain was shown again: "
-                    else "Instagram'a geri dönüldü; son ekranın perdesi yeniden açıldı: ") + screen("screen")
+                ("Back in Instagram; the last screen's curtain was shown again: ") + screen("screen")
             SupportEvent.INSTAGRAM_REEL_ALLOWED ->
-                (if (en) "Reel allowed: " else "Reel'e izin verildi: ") + ingress(f["via"], en) + previous()
+                ("Reel allowed: ") + ingress(f["via"]) + previous()
             SupportEvent.INSTAGRAM_REEL_DENIED ->
-                (if (en) "Reel not allowed: " else "Reel'e izin verilmedi: ") + denial(f["reason"], en) +
-                    previous(details(f, en))
+                ("Reel not allowed: ") + denial(f["reason"]) +
+                    previous(details(f))
             SupportEvent.INSTAGRAM_REEL_NEXT_VIDEO ->
-                if (en) "Moved to the next video, so the Reel was closed"
-                else "Sonraki videoya geçildiği için Reel kapatıldı"
+                "Moved to the next video, so the Reel was closed"
             SupportEvent.INSTAGRAM_VIEWER_EXIT ->
-                (if (en) "Closed in Instagram: " else "Instagram'da kapatıldı: ") + screen("screen") +
-                    " (" + exitCauseInstagram(f["why"], en) + ")" + backRefused(f, en)
+                ("Closed in Instagram: ") + screen("screen") +
+                    " (" + exitCauseInstagram(f["why"]) + ")" + backRefused(f)
             SupportEvent.YOUTUBE_CURTAIN_SHOWN ->
-                (if (en) "YouTube curtain shown: " else "YouTube'da perde açıldı: ") + youtubeSurface(f["surface"], en)
+                ("YouTube curtain shown: ") + youtubeSurface(f["surface"])
             SupportEvent.YOUTUBE_CURTAIN_HIDDEN ->
-                (if (en) "YouTube curtain removed: " else "YouTube'da perde kalktı: ") + youtubeSurface(f["surface"], en)
-            SupportEvent.YOUTUBE_SHORTS -> youtubeShorts(f, en) + backRefused(f, en)
-            SupportEvent.TIKTOK -> when (f["what"]) {
-                "tab" -> if (en) "TikTok: switched back to the For You tab (other tabs are protected)"
-                    else "TikTok: Sizin İçin sekmesine geri dönüldü (diğer sekmeler korunuyor)"
-                else -> (if (en) "TikTok: left the feed after a swipe" else "TikTok: kaydırıldığı için akıştan çıkıldı") +
-                    backRefused(f, en)
-            }
+                ("YouTube curtain removed: ") + youtubeSurface(f["surface"])
+            SupportEvent.YOUTUBE_SHORTS -> youtubeShorts(f) + backRefused(f)
             SupportEvent.SLOW ->
-                if (en) "Protection responded slowly: ${f["ms"]} ms (${appName(f["app"])})"
-                else "Koruma geç tepki verdi: ${f["ms"]} ms (${appName(f["app"])})"
+                "Protection responded slowly: ${f["ms"]} ms (${appName(f["app"])})"
             SupportEvent.STEPPED_ASIDE -> {
                 val cause = when (f["why"]) {
-                    "page" -> if (en) "a page protection does not recognize opened" else "tanınmayan bir sayfa açıldı"
-                    "popup" -> if (en) "a pop-up opened" else "bir açılır pencere açıldı"
-                    else -> if (en) "another app's window came to the front (such as a permission prompt)"
-                        else "başka bir uygulamanın penceresi öne geçti (örneğin izin penceresi)"
+                    "page" -> "a page protection does not recognize opened"
+                    "popup" -> "a pop-up opened"
+                    else -> "another app's window came to the front (such as a permission prompt)"
                 }
-                if (en) "${appName(f["app"])}: $cause, so the curtain stepped aside"
-                else "${appName(f["app"])}: $cause; perde kenara çekildi"
+                "${appName(f["app"])}: $cause, so the curtain stepped aside"
             }
             SupportEvent.INSTAGRAM_OPENED_MESSAGES ->
                 if (f["ok"] == "false") {
-                    if (en) "Instagram opened on Home, but the Messages button could not be tapped (Open in Messages is on)"
-                    else "Instagram Ana Sayfa'da açıldı ama Mesajlar düğmesine dokunulamadı (Mesajlar'da aç ayarı açık)"
+                    "Instagram opened on Home, but the Messages button could not be tapped (Open in Messages is on)"
                 } else {
-                    if (en) "Instagram opened on Home, so Messages was opened (Open in Messages is on)"
-                    else "Instagram Ana Sayfa'da açıldı; Mesajlar'da aç ayarı açık olduğu için Mesajlar açıldı"
+                    "Instagram opened on Home, so Messages was opened (Open in Messages is on)"
                 }
         }
     }
@@ -288,159 +267,151 @@ internal object SupportLogFormatter {
         return ", $top–$bottom px"
     }
 
-    private fun backRefused(f: Map<String, String>, en: Boolean): String =
-        if (f["ok"] == "false") (if (en) " (Android didn't carry out Back)" else " (Android geri komutunu uygulamadı)") else ""
+    private fun backRefused(f: Map<String, String>): String =
+        if (f["ok"] == "false") (" (Android didn't carry out Back)") else ""
 
-    private fun curtainCause(name: String?, en: Boolean) = when (name) {
-        "tab" -> if (en) "a tab was tapped" else "sekmeye dokunuldu"
-        "back" -> if (en) "came back to this screen" else "bu ekrana geri dönüldü"
-        "resume" -> if (en) "returned to Instagram" else "Instagram'a geri dönüldü"
-        "shade" -> if (en) "the notification panel was closed" else "bildirim paneli kapatıldı"
-        "restore" -> if (en) "the previous curtain was put back" else "önceki perde geri kondu"
-        "profile" -> if (en) "profile page" else "profil sayfası"
-        "chatmedia" -> if (en) "media shared in a chat" else "sohbette paylaşılan medya"
-        "search" -> if (en) "search results" else "arama sonuçları"
-        "scroll" -> if (en) "the feed was scrolled" else "akış kaydırıldı"
-        else -> if (en) "screen recognized" else "ekran tanındı"
+    private fun curtainCause(name: String?) = when (name) {
+        "tab" -> "a tab was tapped"
+        "back" -> "came back to this screen"
+        "resume" -> "returned to Instagram"
+        "shade" -> "the notification panel was closed"
+        "restore" -> "the previous curtain was put back"
+        "profile" -> "profile page"
+        "chatmedia" -> "media shared in a chat"
+        "search" -> "search results"
+        "scroll" -> "the feed was scrolled"
+        else -> "screen recognized"
     }
 
-    private fun exitCauseInstagram(name: String?, en: Boolean) = when (name) {
-        "notification" -> if (en) "opened from a notification" else "bildirimden açılmıştı"
-        "post" -> if (en) "single post outside the allowed places" else "izin verilen yerler dışında açılan gönderi"
-        "story" -> if (en) "Stories are blocked in this mode" else "bu modda hikâyeler kapalı"
-        "retry" -> if (en) "still open after the first Back, tried again" else "ilk denemede kapanmadı, yeniden denendi"
-        "reel" -> if (en) "Reel not allowed" else "Reel'e izin verilmedi"
-        "reelpreview" -> if (en) "Reel preview in a feed" else "akıştaki Reel önizlemesi"
-        "reelstab" -> if (en) "main Reels tab" else "ana Reels sekmesi"
-        "chatmedia" -> if (en) "opened from a chat's shared media" else "sohbette paylaşılan medyadan açılmıştı"
-        "collection" -> if (en) "collection that isn't allowed" else "izin verilmeyen koleksiyon"
-        else -> if (en) "screen recognized as protected" else "korunan ekran olarak tanındı"
+    private fun exitCauseInstagram(name: String?) = when (name) {
+        "notification" -> "opened from a notification"
+        "post" -> "single post outside the allowed places"
+        "story" -> "Stories are blocked in this mode"
+        "retry" -> "still open after the first Back, tried again"
+        "reel" -> "Reel not allowed"
+        "reelpreview" -> "Reel preview in a feed"
+        "reelstab" -> "main Reels tab"
+        "chatmedia" -> "opened from a chat's shared media"
+        "collection" -> "collection that isn't allowed"
+        else -> "screen recognized as protected"
     }
 
     /** Android's own words on who ended the process, e.g. "fully_stop_by_user_request". */
     private fun exitDescription(desc: String?): String =
         if (desc.isNullOrBlank()) "" else " [$desc]"
 
-    private fun exitCause(name: String?, en: Boolean) = when (name) {
-        "user" -> if (en) "the app was closed by the user (swiped away from recent apps or force stopped)"
-            else "uygulama kullanıcı tarafından kapatıldı (son uygulamalardan kaydırma ya da zorla durdurma)"
-        "user-stopped" -> if (en) "the app was stopped by the user" else "uygulama kullanıcı tarafından durduruldu"
-        "low-memory" -> if (en) "Android closed it because memory was low" else "Android bellek yetersiz olduğu için kapattı"
-        "resources" -> if (en) "Android closed it for using too many resources (battery or background limits)"
-            else "Android fazla kaynak kullandığı gerekçesiyle kapattı (pil ya da arka plan sınırı)"
-        "killed" -> if (en) "the system ended it (often the phone's battery or memory manager)"
-            else "sistem tarafından sonlandırıldı (çoğunlukla telefonun pil ya da bellek yöneticisi)"
-        "crash" -> if (en) "the app crashed" else "uygulama çöktü"
-        "anr" -> if (en) "the app stopped responding" else "uygulama yanıt vermediği için kapatıldı"
-        "updated" -> if (en) "the app was updated" else "uygulama güncellendi"
-        "permission" -> if (en) "a permission was changed" else "bir izin değiştirildi"
-        "frozen" -> if (en) "Android froze the app in the background" else "Android uygulamayı arka planda dondurdu"
-        "self" -> if (en) "the app's process ended on its own" else "uygulamanın işlemi kendi kendine sonlandı"
-        "system-other" -> if (en) "the system ended it for another reason (often the phone's own manager)"
-            else "sistem başka bir nedenle sonlandırdı (çoğunlukla telefonun kendi yöneticisi)"
-        else -> (if (en) "other reason " else "başka bir neden ") + "(${name.orEmpty()})"
+    private fun exitCause(name: String?) = when (name) {
+        "user" -> "the app was closed by the user (swiped away from recent apps or force stopped)"
+        "user-stopped" -> "the app was stopped by the user"
+        "low-memory" -> "Android closed it because memory was low"
+        "resources" -> "Android closed it for using too many resources (battery or background limits)"
+        "killed" -> "the system ended it (often the phone's battery or memory manager)"
+        "crash" -> "the app crashed"
+        "anr" -> "the app stopped responding"
+        "updated" -> "the app was updated"
+        "permission" -> "a permission was changed"
+        "frozen" -> "Android froze the app in the background"
+        "self" -> "the app's process ended on its own"
+        "system-other" -> "the system ended it for another reason (often the phone's own manager)"
+        else -> ("other reason ") + "(${name.orEmpty()})"
     }
 
-    private fun settings(f: Map<String, String>, en: Boolean): String {
+    private fun settings(f: Map<String, String>): String {
         val app = appName(f["app"])
         val on = f["on"] == "true"
         val mode = when (f["mode"]) {
-            "STRICT" -> if (en) "Strict" else "Sert"
-            else -> if (en) "Balanced" else "Dengeli"
+            "STRICT" -> "Strict"
+            else -> "Balanced"
         }
-        // TikTok has no mode to choose.
-        val withMode = if (f["app"] == "tiktok") "" else ", $mode"
-        return if (en) "Settings: $app protection ${if (on) "on$withMode" else "off"}"
-        else "Ayar değişti: $app koruması ${if (on) "açık$withMode" else "kapalı"}"
+        val withMode = ", $mode"
+        return "Settings: $app protection ${if (on) "on$withMode" else "off"}"
     }
 
-    private fun youtubeShorts(f: Map<String, String>, en: Boolean) = when (f["what"]) {
-        "next" -> if (en) "YouTube: moved to the next Short, so the Short was closed"
-            else "YouTube: sonraki Short'a geçildiği için Short kapatıldı"
-        "retry" -> if (en) "YouTube: the Short was still open, closed again" else "YouTube: Short hâlâ açıktı, yeniden kapatıldı"
+    private fun youtubeShorts(f: Map<String, String>) = when (f["what"]) {
+        "next" -> "YouTube: moved to the next Short, so the Short was closed"
+        "retry" -> "YouTube: the Short was still open, closed again"
         "blocked" -> if (f["fromtab"] == "true") {
-            if (en) "YouTube: a Short opened from the Shorts tab was closed" else "YouTube: Shorts sekmesinden açılan Short kapatıldı"
+            "YouTube: a Short opened from the Shorts tab was closed"
         } else {
-            if (en) "YouTube: Short closed (Strict mode)" else "YouTube: Short kapatıldı (Sert mod)"
+            "YouTube: Short closed (Strict mode)"
         }
-        "tab" -> if (en) "YouTube: a tap on the Shorts tab was blocked" else "YouTube: Shorts sekmesine dokunma engellendi"
+        "tab" -> "YouTube: a tap on the Shorts tab was blocked"
         else -> "YouTube: Shorts"
     }
 
-    private fun details(f: Map<String, String>, en: Boolean): String = buildString {
-        f["tabbar"]?.let { append(if (en) ", bottom menu: " else ", alt menü: "); append(yesNo(it, en)) }
-        f["back"]?.let { append(if (en) ", back arrow: " else ", geri oku: "); append(yesNo(it, en)) }
-        f["tab"]?.let { append(if (en) ", selected tab: " else ", seçili sekme: "); append(tab(it, en)) }
+    private fun details(f: Map<String, String>): String = buildString {
+        f["tabbar"]?.let { append(", bottom menu: "); append(yesNo(it)) }
+        f["back"]?.let { append(", back arrow: "); append(yesNo(it)) }
+        f["tab"]?.let { append(", selected tab: "); append(tab(it)) }
     }
 
-    private fun yesNo(value: String, en: Boolean) = when (value) {
-        "true" -> if (en) "yes" else "var"
-        "false" -> if (en) "no" else "yok"
+    private fun yesNo(value: String) = when (value) {
+        "true" -> "yes"
+        "false" -> "no"
         else -> value
     }
 
-    private fun tab(name: String, en: Boolean) = when (name) {
-        "HOME" -> if (en) "Home" else "Ana Sayfa"
+    private fun tab(name: String) = when (name) {
+        "HOME" -> "Home"
         "REELS" -> "Reels"
-        "DIRECT" -> if (en) "Messages" else "Mesajlar"
-        "SEARCH" -> if (en) "Search" else "Arama"
-        "PROFILE" -> if (en) "Profile" else "Profil"
+        "DIRECT" -> "Messages"
+        "SEARCH" -> "Search"
+        "PROFILE" -> "Profile"
         else -> name
     }
 
-    fun instagramScreen(name: String?, en: Boolean): String = when (name) {
-        "HOME_FEED" -> if (en) "Home" else "Ana Sayfa"
+    fun instagramScreen(name: String?): String = when (name) {
+        "HOME_FEED" -> "Home"
         "REELS" -> "Reels"
-        "EXPLORE" -> if (en) "Explore" else "Keşfet"
-        "NOTIFICATIONS" -> if (en) "Notifications" else "Bildirimler"
-        "SEARCH_RESULTS" -> if (en) "Search results" else "Arama sonuçları"
-        "DIRECT_MESSAGES" -> if (en) "Messages" else "Mesajlar"
-        "DIRECT_SHARED_MEDIA" -> if (en) "Media shared in a chat" else "Sohbette paylaşılan medya"
-        "PROFILE" -> if (en) "Profile" else "Profil"
-        "SAVED_COLLECTION" -> if (en) "Saved" else "Kaydedilenler"
-        "COMMENTS_OR_DETAIL" -> if (en) "Post or comments" else "Gönderi ya da yorumlar"
-        "STORY" -> if (en) "Story" else "Hikâye"
-        "CREATION" -> if (en) "Camera" else "Kamera"
-        "UNKNOWN", null -> if (en) "unrecognized screen" else "tanınmayan ekran"
+        "EXPLORE" -> "Explore"
+        "NOTIFICATIONS" -> "Notifications"
+        "SEARCH_RESULTS" -> "Search results"
+        "DIRECT_MESSAGES" -> "Messages"
+        "DIRECT_SHARED_MEDIA" -> "Media shared in a chat"
+        "PROFILE" -> "Profile"
+        "SAVED_COLLECTION" -> "Saved"
+        "COMMENTS_OR_DETAIL" -> "Post or comments"
+        "STORY" -> "Story"
+        "CREATION" -> "Camera"
+        "UNKNOWN", null -> "unrecognized screen"
         else -> name
     }
 
-    private fun action(name: String?, en: Boolean) = when (name) {
-        "ALLOW" -> if (en) "allowed" else "izin verildi"
-        "SHOW_CURTAIN" -> if (en) "covered" else "perdelendi"
-        "EXIT" -> if (en) "closed" else "kapatıldı"
-        "KEEP_CURRENT" -> if (en) "left as it was" else "değişiklik yapılmadı"
+    private fun action(name: String?) = when (name) {
+        "ALLOW" -> "allowed"
+        "SHOW_CURTAIN" -> "covered"
+        "EXIT" -> "closed"
+        "KEEP_CURRENT" -> "left as it was"
         else -> name.orEmpty()
     }
 
-    private fun ingress(name: String?, en: Boolean) = when (name) {
-        "ACTION_BAR" -> if (en) "recognized as a single Reel" else "tek Reel ekranı olarak tanındı"
-        "DIRECT_INTENT" -> if (en) "tapped in a chat" else "sohbette Reel'e dokunuldu"
-        "DIRECT_VIEWER_WINDOW" -> if (en) "opened from a chat" else "sohbetten açıldı"
-        "PROFILE_REEL_INTENT" -> if (en) "opened from a profile" else "profilden açıldı"
-        "COLLECTION_REEL_INTENT" -> if (en) "opened from Saved" else "Kaydedilenler'den açıldı"
-        "NOTIFICATION_COMMENT_SHEET" -> if (en) "opened from a notification" else "bildirimden açıldı"
-        "return" -> if (en) "returned to the same Reel" else "aynı Reel'e geri dönüldü"
+    private fun ingress(name: String?) = when (name) {
+        "ACTION_BAR" -> "recognized as a single Reel"
+        "DIRECT_INTENT" -> "tapped in a chat"
+        "DIRECT_VIEWER_WINDOW" -> "opened from a chat"
+        "PROFILE_REEL_INTENT" -> "opened from a profile"
+        "COLLECTION_REEL_INTENT" -> "opened from Saved"
+        "NOTIFICATION_COMMENT_SHEET" -> "opened from a notification"
+        "return" -> "returned to the same Reel"
         else -> name.orEmpty()
     }
 
-    private fun denial(name: String?, en: Boolean) = when (name) {
-        "no-ingress" -> if (en) "couldn't tell where it was opened from" else "nereden açıldığı anlaşılamadı"
-        "main-reels-tab" -> if (en) "opened from the main Reels tab" else "ana Reels sekmesinden açıldı"
-        "feed-origin" -> if (en) "opened from a protected feed" else "korunan bir akıştan açıldı"
+    private fun denial(name: String?) = when (name) {
+        "no-ingress" -> "couldn't tell where it was opened from"
+        "main-reels-tab" -> "opened from the main Reels tab"
+        "feed-origin" -> "opened from a protected feed"
         else -> name.orEmpty()
     }
 
-    private fun youtubeSurface(name: String?, en: Boolean) = when (name) {
-        "HOME" -> if (en) "Home" else "Ana Sayfa"
-        "SUBSCRIPTIONS" -> if (en) "Subscriptions" else "Abonelikler"
-        else -> if (en) "unknown screen" else "bilinmeyen ekran"
+    private fun youtubeSurface(name: String?) = when (name) {
+        "HOME" -> "Home"
+        "SUBSCRIPTIONS" -> "Subscriptions"
+        else -> "unknown screen"
     }
 
     private fun appName(name: String?) = when (name) {
         "instagram" -> "Instagram"
         "youtube" -> "YouTube"
-        "tiktok" -> "TikTok"
         else -> name.orEmpty()
     }
 }
