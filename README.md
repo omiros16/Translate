@@ -73,6 +73,17 @@ repository είναι το πρωτότυπο αυτούσιο, οπότε κά�
 ./gradlew testDebugUnitTest      # unit tests· γράφει και εικόνες των οθονών στο app/build/screens/
 ```
 
+### Από το GitHub
+
+Το workflow `Build APK` (`.github/workflows/build-apk.yml`) τρέχει σε κάθε push
+και χειροκίνητα από Actions > Build APK > Run workflow. Το APK βρίσκεται στα
+Artifacts του run. Αν οριστούν τα secrets `KEYSTORE_BASE64`,
+`KEYSTORE_PASSWORD`, `KEY_ALIAS` και `KEY_PASSWORD`, βγάζει υπογεγραμμένο
+release που εγκαθίσταται πάνω στο προηγούμενο. Χωρίς αυτά βγάζει debug APK, που
+θέλει απεγκατάσταση του προηγούμενου κάθε φορά.
+
+### Τοπικά
+
 Για υπογεγραμμένο release: βάλε το keystore στο `app/release.keystore` και όρισε
 τις μεταβλητές `KEYSTORE_PASSWORD`, `KEY_ALIAS` και `KEY_PASSWORD`. Κράτα το ίδιο
 κλειδί για κάθε ενημέρωση, αλλιώς το Android ζητά απεγκατάσταση και χάνονται τα
