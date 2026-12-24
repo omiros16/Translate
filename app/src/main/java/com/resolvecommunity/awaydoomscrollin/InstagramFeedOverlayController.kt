@@ -30,6 +30,8 @@ internal class InstagramFeedOverlayController(
     private val onBlockedTouch: () -> Unit,
     private val onProfileSwipeUp: () -> Unit = {},
     private val onProtectedNavigation: (InstagramTab) -> Unit = {},
+    /** An opaque cover (curtain or closing Reel) came up or went away. */
+    private val onCoverChanged: (Boolean) -> Unit = {},
     private val onEntryGuardVerticalSwipe: (Float, Float, InstagramGuardScrollDirection) -> Unit =
         { _, _, _ -> },
     private val onEntryGuardGesture: ((Float, Float, Float, Float, Long) -> Unit)? = null,
@@ -628,11 +630,15 @@ internal class InstagramFeedOverlayController(
     fun showReelsSlipCover(bounds: Rect?) {
         reelsSlipCover = updateNotificationWindow(reelsSlipCover, bounds,
             "reels slip cover", onBlockedTouch, opaqueBlack = true)
+        noteCover()
     }
+
+    private fun noteCover() = onCoverChanged(overlay != null || reelsSlipCover != null)
 
     fun hideReelsSlipCover() {
         reelsSlipCover = updateNotificationWindow(reelsSlipCover, null,
             "reels slip cover", onBlockedTouch)
+        noteCover()
     }
 
     /**
@@ -1065,6 +1071,7 @@ internal class InstagramFeedOverlayController(
                 currentCopyKey = copyKey
                 curtainWindowMounted = true
                 InstagramProtectionMetrics.onCurtainShown(service)
+                noteCover()
                 Log.d(TAG, "Overlay successfully shown: bounds=$bounds screen=$screen")
                 noteSupportShown(screen, bounds, supportReasonInFlight)
                 true
@@ -1117,6 +1124,7 @@ internal class InstagramFeedOverlayController(
                 if (!curtainWindowMounted) {
                     curtainWindowMounted = true
                     InstagramProtectionMetrics.onCurtainShown(service)
+                    noteCover()
                 }
                 if (boundsChanged) Log.d(TAG, "Overlay layout updated: bounds=$bounds")
                 noteSupportShown(screen, bounds, supportReasonInFlight)
@@ -1132,6 +1140,7 @@ internal class InstagramFeedOverlayController(
         if (!curtainWindowMounted) {
             curtainWindowMounted = true
             InstagramProtectionMetrics.onCurtainShown(service)
+            noteCover()
         }
         noteSupportShown(screen, bounds, supportReasonInFlight)
         return true
@@ -1233,6 +1242,7 @@ internal class InstagramFeedOverlayController(
         noteSupportHidden()
         InstagramProtectionMetrics.onCurtainHidden(service)
         overlay = null
+        noteCover()
         currentBounds = null
         currentCopyKey = null
         curtainWindowMounted = false

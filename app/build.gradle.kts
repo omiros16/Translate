@@ -22,8 +22,8 @@ android {
         applicationId = "com.resolvecommunity.awaydoomscrollin.local"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.5.1-local"
+        versionCode = 14
+        versionName = "1.6.0-local"
         // Only the app's own languages; libraries bring dozens more.
         resourceConfigurations += listOf("en", "el")
     }
