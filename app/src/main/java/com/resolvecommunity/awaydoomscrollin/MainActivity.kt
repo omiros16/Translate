@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -91,8 +92,10 @@ private fun MainScreens(prefs: SharedPreferences) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     Scaffold(
         containerColor = Ui.background,
+        // Each screen keeps clear of the status bar itself, so Home's curtain can hang from it.
+        contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            NavigationBar(containerColor = Ui.surface, tonalElevation = 0.dp) {
+            NavigationBar(containerColor = Ui.background, tonalElevation = 0.dp) {
                 Tab.entries.forEach { item ->
                     NavigationBarItem(
                         selected = tab == item,
@@ -100,8 +103,8 @@ private fun MainScreens(prefs: SharedPreferences) {
                         icon = { Icon(painterResource(item.icon), contentDescription = null) },
                         label = { Text(stringResource(item.label)) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Ui.onAccent,
-                            indicatorColor = Ui.accent,
+                            selectedIconColor = Ui.accent,
+                            indicatorColor = Ui.raised,
                             selectedTextColor = Ui.text,
                             unselectedIconColor = Ui.textMuted,
                             unselectedTextColor = Ui.textMuted
@@ -126,8 +129,8 @@ private fun MainScreens(prefs: SharedPreferences) {
 internal fun ScreenColumn(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
-            .padding(PaddingValues(horizontal = 16.dp, vertical = 12.dp)),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 32.dp)),
+        verticalArrangement = Arrangement.spacedBy(32.dp)
     ) { content() }
 }
 

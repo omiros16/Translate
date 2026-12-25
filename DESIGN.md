@@ -1,7 +1,16 @@
 # Design contract (UI)
 
-Written before the UI rewrite (anti-ui-slop). The screens follow it; change
-this file first if the design changes.
+The screens follow this file; change it first if the design changes.
+
+## Idea
+
+The app draws a curtain over endless feeds, so the app looks like a curtain.
+Home and Setup open with one: drawn while protection runs, half open when
+Android stopped it, pulled aside with the feed showing when it is off. It moves
+only when that state changes. It is the only decoration; the words under it say
+the same thing. Everything else is plain text on the wall colour, set apart by
+space. A panel is used only for something that asks for a decision (battery,
+the lock).
 
 ## Who and what
 
@@ -17,8 +26,8 @@ this file first if the design changes.
 | Screen | Primary action | Content |
 |---|---|---|
 | Setup (first run, one page) | Allow accessibility | What it does; the disclosure; the accessibility step with live status and the phone's settings path; the "restricted setting" note for APKs installed outside a store; notifications; battery and (Xiaomi) Autostart. |
-| Home | Fix protection when it is not running | Status card; today's blocks per app; streak; curtain time; 7-day chart; busiest hour; recent blocks. |
-| Apps | Choose a mode per app | Per app: on/off, Balanced/Strict with a one-line summary, "What is covered", and for Instagram "Open in Messages". |
+| Home | Fix protection when it is not running | Curtain and status; today's blocks per app; streak; curtain time; 7-day chart; busiest hour; recent blocks. |
+| Apps | Choose a mode per app | Per app: on/off, Balanced/Strict each with what it does, "What is covered", and for Instagram "Open in Messages". The lock. |
 | Settings | Keep protection alive | Accessibility, notifications, battery, Autostart, troubleshooting log, about. |
 
 Three tabs in a bottom navigation bar: Home, Apps, Settings.
@@ -29,6 +38,8 @@ Three tabs in a bottom navigation bar: Home, Apps, Settings.
   (HyperOS), **disclosure not accepted yet**, **every app switched off**.
 - App: **installed / not installed** (dimmed, no controls), **on / off**
   (turning off asks first, because it resets the streak).
+- Lock: **off**, **asks first** (says it cannot be undone and what it cannot
+  lock), **on** (a lock replaces both switches; modes can still change).
 - Stats: **no blocks yet** (empty state with what will appear), **data**.
 - Permissions: granted / not granted for notifications (Android 13+) and
   battery; Autostart only on phones that have it.
@@ -38,26 +49,24 @@ Three tabs in a bottom navigation bar: Home, Apps, Settings.
 
 ## Tokens
 
-Dark only, matching the splash screen and the curtains drawn over
-Instagram and YouTube.
+Dark only: it is opened at night and over black curtains.
 
 | Token | Value | Use |
 |---|---|---|
-| background | `#070A12` | window, splash, launcher icon |
-| surface | `#121826` | cards |
-| surfaceHigh | `#1A2233` | selected option, chips |
-| outline | `#263043` | card borders, dividers |
-| text | `#E8EDF5` | primary text |
-| textMuted | `#9AA6B8` | secondary text |
-| accent | `#5EE7F2` | buttons, links, selected state; same as the curtains' "still open" line |
-| onAccent | `#04222A` | text on accent |
-| good | `#4ADE80` | running (always with an icon and a word) |
-| warning | `#F5B83D` | needs attention (always with an icon and a word) |
-| bad | `#F87171` | off (always with an icon and a word) |
-| chart | `#2AA9B8` | 7-day bars (passes the dataviz validator: dark band and 3:1 on surface) |
+| background | `#0F2A26` | wall: window, splash, launcher icon |
+| raised | `#1B3D36` | panels, dialogs, selected tab, the feed behind the curtain |
+| outline | `#3B6056` | curtain rail, chart baseline |
+| text | `#F1EFE4` | primary text |
+| textMuted | `#ABC0B6` | secondary text |
+| accent | `#E3A93C` | curtain fabric, buttons, links, selected state; "still open" line on the curtains over Instagram and YouTube |
+| accentDim | `#A07A34` | button outlines, days not selected in the chart |
+| onAccent | `#14211B` | text on accent |
+| good / warning / bad | `#8FD9AC` / `#FFBE98` / `#FF8D75` | state, always with an icon and a word |
 
-Type: Material 3 defaults (Roboto, Greek included). Hero number 44sp.
-Cards: 16dp radius, 1dp outline, 16dp padding. Spacing scale 4/8/12/16/24.
+Type: Commissioner (Greek and Latin drawn together, OFL), bundled. Titles use its
+flared bold; text uses regular and semibold. Sizes 31/20/17/15/13.
+Spacing 32 between sections, 12 inside, 20 at the sides. Everything is left
+aligned.
 
 ## Copy
 

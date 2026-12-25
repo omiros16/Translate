@@ -7,4 +7,4 @@ import android.graphics.Color
  * the app's cyan (#00F2FE), softened so it reads as text on black. Shared by
  * the Instagram and YouTube curtains so they look like one app.
  */
-internal val CURTAIN_OPEN_TEXT_COLOR: Int = Color.rgb(94, 231, 242)
+internal val CURTAIN_OPEN_TEXT_COLOR: Int = Color.rgb(227, 169, 60)

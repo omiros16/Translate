@@ -36,8 +36,23 @@ object ProtectionPreferences {
     private fun modeKey(app: ProtectedApp): String =
         "protection_mode_${app.name.lowercase()}"
 
+    /**
+     * Opt-in and one-way: once set, nothing in the app turns protection off or
+     * removes the lock. It goes with the app's data, when the app is uninstalled.
+     */
+    private const val LOCKED_KEY = "protection_locked"
+
+    fun isLocked(prefs: SharedPreferences): Boolean = prefs.getBoolean(LOCKED_KEY, false)
+
+    /** Turns both apps on and keeps them on. */
+    fun lock(prefs: SharedPreferences): Boolean {
+        val editor = prefs.edit().putBoolean(LOCKED_KEY, true)
+        ProtectedApp.entries.forEach { editor.putBoolean(it.preferenceKey, true) }
+        return editor.commit()
+    }
+
     fun isEnabled(prefs: SharedPreferences, app: ProtectedApp): Boolean =
-        prefs.getBoolean(app.preferenceKey, true)
+        isLocked(prefs) || prefs.getBoolean(app.preferenceKey, true)
 
     fun isEnabled(context: Context, app: ProtectedApp): Boolean =
         isEnabled(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE), app)
@@ -61,6 +76,7 @@ object ProtectionPreferences {
     /**
      * Persist user-facing shield changes synchronously so the accessibility service
      * cannot restart with an older value while the user switches to a target app.
+     * Returns false and changes nothing when protection is locked.
      */
     fun setEnabled(
         prefs: SharedPreferences,
@@ -68,6 +84,7 @@ object ProtectionPreferences {
         enabled: Boolean,
         resetStreak: Boolean = false
     ): Boolean {
+        if (!enabled && isLocked(prefs)) return false
         val editor = prefs.edit().putBoolean(app.preferenceKey, enabled)
         if (resetStreak) editor.putInt("streak_days", 0)
         return editor.commit()

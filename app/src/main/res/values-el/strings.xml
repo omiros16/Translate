@@ -49,7 +49,6 @@
     <string name="home_no_apps_body">Η προστασία λειτουργεί, αλλά το Instagram και το YouTube είναι και τα δύο κλειστά ή δεν είναι εγκατεστημένα.</string>
     <string name="home_battery_title">Οι περιορισμοί μπαταρίας μπορεί να σταματήσουν την προστασία</string>
     <string name="home_battery_body">Το Android μπορεί να κλείσει την εφαρμογή στο παρασκήνιο. Επίτρεψέ της να λειτουργεί χωρίς περιορισμούς.</string>
-    <string name="home_today">Σήμερα</string>
     <string name="home_streak">Σερί</string>
     <string name="home_streak_body">Μέρες στη σειρά με ανοιχτή προστασία.</string>
     <string name="home_curtain_time">Χρόνος κουρτίνας σήμερα</string>
@@ -59,10 +58,6 @@
     <string name="home_recent">Πρόσφατα μπλοκαρίσματα</string>
     <string name="home_empty_title">Τίποτα ακόμα</string>
     <string name="home_empty_body">Όταν η εφαρμογή καλύψει μια ροή ή κλείσει ένα Reel ή Short, θα δεις εδώ πόσα και πότε.</string>
-    <plurals name="blocks_today">
-        <item quantity="one">μπλοκάρισμα</item>
-        <item quantity="other">μπλοκαρίσματα</item>
-    </plurals>
     <plurals name="blocks">
         <item quantity="one">%1$d μπλοκάρισμα</item>
         <item quantity="other">%1$d μπλοκαρίσματα</item>
@@ -83,8 +78,6 @@
     <string name="apps_open_messages_body">Όταν το Instagram ανοίγει στην Αρχική, πήγαινε στα μηνύματά σου αντί για τη ροή.</string>
     <string name="mode_balanced">Ισορροπημένη</string>
     <string name="mode_strict">Αυστηρή</string>
-    <string name="mode_recommended">Προτείνεται</string>
-    <string name="mode_flexible">Ένα βίντεο της επιλογής σου</string>
     <string name="scope_both">Και στις δύο λειτουργίες</string>
     <string name="detection_note">Η αναγνώριση διαβάζει τη δομή της οθόνης, άρα δουλεύει σε κάθε γλώσσα. Ενημερώσεις του Instagram, του YouTube ή του Android μπορεί να την καθυστερήσουν ή να προκαλέσουν λάθη.</string>
 
@@ -167,4 +160,16 @@
     <string name="yt_open_notifications">Άνοιγμα ειδοποιήσεων</string>
     <string name="yt_open_search">Άνοιγμα αναζήτησης</string>
     <string name="yt_open_you">Άνοιγμα «Εσείς»</string>
+
+    <string name="setup_title">Τράβα την κουρτίνα στις ατελείωτες ροές</string>
+    <string name="home_locked">Κλειδωμένη: σταματά μόνο αν διαγράψεις την εφαρμογή.</string>
+    <string name="lock_title">Κλείδωμα προστασίας</string>
+    <string name="lock_body">Αφαιρεί τους διακόπτες που κλείνουν το Instagram και το YouTube. Μετά, ο μόνος τρόπος να κλείσεις την προστασία τους από την εφαρμογή είναι να τη διαγράψεις.</string>
+    <string name="lock_action">Κλείδωμα</string>
+    <string name="lock_confirm_title">Να κλειδώσει οριστικά η προστασία;</string>
+    <string name="lock_confirm_body">Δεν αναιρείται μέσα από την εφαρμογή. Η προστασία ανοίγει και για το Instagram και για το YouTube, και μένει ανοιχτή μέχρι να διαγράψεις την εφαρμογή.\n\nΜπορείς ακόμα να αλλάζεις μεταξύ Ισορροπημένης και Αυστηρής. Το Android έχει και δικό του διακόπτη στην Προσβασιμότητα· αυτόν η εφαρμογή δεν μπορεί να τον κλειδώσει.</string>
+    <string name="lock_confirm_action">Κλείδωμα</string>
+    <string name="lock_on_title">Η προστασία είναι κλειδωμένη</string>
+    <string name="lock_on_body">Για να την κλείσεις στο Instagram ή στο YouTube, διάγραψε την εφαρμογή. Το Android έχει και δικό του διακόπτη στην Προσβασιμότητα· αυτόν η εφαρμογή δεν μπορεί να τον κλειδώσει.</string>
+    <string name="home_blocks_today">Μπλοκαρίσματα σήμερα</string>
 </resources>

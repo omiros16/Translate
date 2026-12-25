@@ -55,7 +55,6 @@
     <string name="home_no_apps_body">Protection runs, but Instagram and YouTube are both switched off or not installed.</string>
     <string name="home_battery_title">Battery limits can stop protection</string>
     <string name="home_battery_body">Android may end the app in the background. Allow it to run without limits.</string>
-    <string name="home_today">Today</string>
     <string name="home_streak">Streak</string>
     <string name="home_streak_body">Days in a row with protection on.</string>
     <string name="home_curtain_time">Curtain time today</string>
@@ -65,10 +64,6 @@
     <string name="home_recent">Recent blocks</string>
     <string name="home_empty_title">Nothing blocked yet</string>
     <string name="home_empty_body">When the app covers a feed or closes a Reel or Short, the count and the time appear here.</string>
-    <plurals name="blocks_today">
-        <item quantity="one">block</item>
-        <item quantity="other">blocks</item>
-    </plurals>
     <plurals name="blocks">
         <item quantity="one">%1$d block</item>
         <item quantity="other">%1$d blocks</item>
@@ -90,8 +85,6 @@
     <string name="apps_open_messages_body">When Instagram opens on Home, go to your messages instead of the feed.</string>
     <string name="mode_balanced">Balanced</string>
     <string name="mode_strict">Strict</string>
-    <string name="mode_recommended">Recommended</string>
-    <string name="mode_flexible">One chosen video</string>
     <string name="scope_both">In both modes</string>
     <string name="detection_note">Detection reads the structure of the screen, so it works in any language. Updates to Instagram, YouTube or Android can delay it or cause mistakes.</string>
 
@@ -178,4 +171,16 @@
     <string name="yt_open_notifications">Open Notifications</string>
     <string name="yt_open_search">Open Search</string>
     <string name="yt_open_you">Open You</string>
+
+    <string name="setup_title">Draw the curtain on endless feeds</string>
+    <string name="home_locked">Locked: it ends only if you uninstall the app.</string>
+    <string name="lock_title">Lock protection</string>
+    <string name="lock_body">Removes the off switches for Instagram and YouTube. After that, the only way to turn their protection off in the app is to uninstall the app.</string>
+    <string name="lock_action">Lock it</string>
+    <string name="lock_confirm_title">Lock protection for good?</string>
+    <string name="lock_confirm_body">This cannot be undone in the app. Instagram and YouTube both turn on and stay on until you uninstall it.\n\nYou can still change between Balanced and Strict. Android keeps its own switch in Accessibility settings; the app cannot lock that one.</string>
+    <string name="lock_confirm_action">Lock it</string>
+    <string name="lock_on_title">Protection is locked</string>
+    <string name="lock_on_body">To turn it off for Instagram or YouTube, uninstall the app. Android keeps its own switch in Accessibility settings; the app cannot lock that one.</string>
+    <string name="home_blocks_today">Blocks today</string>
 </resources>

@@ -18,15 +18,15 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class HiddenFeedAudioTest {
-    private val manager = ApplicationProvider.getApplicationContext<Application>()
-        .getSystemService(AudioManager::class.java)
+    private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val manager = context.getSystemService(AudioManager::class.java)
     private val shadow = shadowOf(manager)
-    private var shade = false
+    private var instagramInFront = true
     private lateinit var audio: HiddenFeedAudio
 
     @Before fun prepare() {
-        audio = HiddenFeedAudio(ApplicationProvider.getApplicationContext(),
-            Handler(Looper.getMainLooper()), shadeOpen = { shade })
+        audio = HiddenFeedAudio(context, Handler(Looper.getMainLooper())) { instagramInFront }
+        audio.start()
     }
     private fun play(vararg usages: Int) {
         shadow.setActivePlaybackConfigurationsFor(
@@ -34,63 +34,103 @@ class HiddenFeedAudioTest {
         run(0)
     }
     private fun run(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
-    private val taken get() = shadow.lastAudioFocusRequest != null
+    private val muted get() = manager.isStreamMute(AudioManager.STREAM_MUSIC)
+    private val media = AudioAttributes.USAGE_MEDIA
 
     @Test fun aSilentFeedIsLeftAlone() {
         audio.setCovered(true)
         run(1_000)
-        assertFalse(taken)
+        assertFalse(muted)
+        assertNull(shadow.lastAudioFocusRequest)
     }
-    @Test fun aReelThatStartsUnderTheCoverIsSilenced() {
+    @Test fun aReelThatStartsUnderTheCoverIsSilencedAndStopped() {
         audio.setCovered(true)
-        play(AudioAttributes.USAGE_MEDIA)
+        play(media)
+        assertTrue(muted)
         assertEquals(AudioManager.AUDIOFOCUS_GAIN, shadow.lastAudioFocusRequest.durationHint)
     }
     @Test fun aReelAlreadyPlayingWhenTheCoverComesIsSilenced() {
-        play(AudioAttributes.USAGE_MEDIA)
+        play(media)
+        assertFalse(muted)
         audio.setCovered(true)
-        assertTrue(taken)
+        assertTrue(muted)
     }
-    @Test fun theSoundIsGivenBackWhenTheCoverGoes() {
+    @Test fun theNextVideoUnderTheSameCoverIsSilentFromItsFirstMoment() {
         audio.setCovered(true)
-        play(AudioAttributes.USAGE_MEDIA)
+        play(media)
+        play()
+        assertTrue(muted)
+    }
+    @Test fun theSoundComesBackWhenTheCoverGoes() {
+        audio.setCovered(true)
+        play(media)
         audio.setCovered(false)
-        assertNull(shadow.lastAbandonedAudioFocusRequest)
+        assertTrue(muted)
         run(HiddenFeedAudio.RELEASE_DELAY_MS)
+        assertFalse(muted)
         assertNotNull(shadow.lastAbandonedAudioFocusRequest)
     }
     @Test fun aTabSwitchKeepsTheSilence() {
         audio.setCovered(true)
-        play(AudioAttributes.USAGE_MEDIA)
+        play(media)
         audio.setCovered(false)
         audio.setCovered(true)
         run(1_000)
-        assertNull(shadow.lastAbandonedAudioFocusRequest)
+        assertTrue(muted)
     }
-    @Test fun nothingIsTakenWithoutACover() {
-        play(AudioAttributes.USAGE_MEDIA)
+    @Test fun nothingIsTouchedWithoutACover() {
+        play(media)
         run(1_000)
-        assertFalse(taken)
+        assertFalse(muted)
     }
-    @Test fun musicFromBeforeInstagramKeepsPlaying() {
-        shadow.setIsMusicActive(true)
+    @Test fun theUsersMusicKeepsPlaying() {
+        instagramInFront = false
+        play(media)
+        run(60_000)
+        instagramInFront = true
         audio.onInstagramOpened()
-        play(AudioAttributes.USAGE_MEDIA)
         audio.setCovered(true)
-        run(1_000)
-        assertFalse(taken)
+        assertFalse(muted)
+        assertNull(shadow.lastAudioFocusRequest)
     }
-    @Test fun musicStartedFromTheShadeKeepsPlaying() {
+    @Test fun silencingWorksAgainAfterTheMusicEnded() {
+        theUsersMusicKeepsPlaying()
+        play()
+        play(media)
+        assertTrue(muted)
+    }
+    @Test fun aFeedVideoThatStartsBeforeItsWindowReportsIsStillInstagrams() {
+        instagramInFront = false
+        play(media)
         audio.setCovered(true)
-        shade = true
-        play(AudioAttributes.USAGE_MEDIA)
-        shade = false
-        play(AudioAttributes.USAGE_MEDIA)
-        assertFalse(taken)
+        assertFalse(muted)
+        run(200)
+        audio.onInstagramOpened()
+        assertTrue(muted)
     }
     @Test fun callsAndAlarmsAreNotTouched() {
         audio.setCovered(true)
         play(AudioAttributes.USAGE_VOICE_COMMUNICATION, AudioAttributes.USAGE_ALARM)
-        assertFalse(taken)
+        assertFalse(muted)
+    }
+    @Test fun aVolumeTheUserMutedStaysMuted() {
+        manager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+        audio.setCovered(true)
+        play(media)
+        audio.close()
+        assertTrue(muted)
+    }
+    @Test fun stoppingTheServiceGivesTheSoundBack() {
+        audio.setCovered(true)
+        play(media)
+        audio.close()
+        assertFalse(muted)
+    }
+    @Test fun aServiceThatWasKilledGivesTheSoundBackWhenItReturns() {
+        audio.setCovered(true)
+        play(media)
+        play()
+        HiddenFeedAudio(context, Handler(Looper.getMainLooper())) { true }.start()
+        assertFalse(muted)
     }
 }

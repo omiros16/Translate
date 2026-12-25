@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.AwayDoomscrollin" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#070A12</item>
+        <item name="android:windowBackground">#0F2A26</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
@@ -10,9 +10,9 @@
     </style>
 
     <style name="Theme.AwaySplashScreen" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#070A12</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo_balanced_v2</item>
-        <item name="windowSplashScreenIconBackgroundColor">#070A12</item>
+        <item name="windowSplashScreenBackground">#0F2A26</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">#0F2A26</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>

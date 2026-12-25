@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Divider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,8 +42,7 @@ internal fun SettingsScreen() {
     ScreenColumn {
         ScreenTitle(stringResource(R.string.tab_settings))
 
-        SectionLabel(stringResource(R.string.settings_protection))
-        Card {
+        Section(stringResource(R.string.settings_protection)) {
             ProtectionStatusLine(state)
             if (state != ProtectionServiceState.RUNNING) {
                 Muted(stringResource(R.string.setup_access_path, SystemSettings.accessibilityPath(context)))
@@ -57,8 +55,7 @@ internal fun SettingsScreen() {
             if (showDisclosure) Muted(stringResource(R.string.disclosure_text))
         }
 
-        SectionLabel(stringResource(R.string.settings_keep_running))
-        Card {
+        Section(stringResource(R.string.settings_keep_running)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 SettingRow(
                     stringResource(R.string.setup_notifications_title),
@@ -71,7 +68,6 @@ internal fun SettingsScreen() {
                         }.onFailure { SystemSettings.openAppInfo(context) }
                     })
                 }
-                Divider(color = Ui.outline)
             }
             SettingRow(
                 stringResource(R.string.settings_battery),
@@ -81,18 +77,15 @@ internal fun SettingsScreen() {
                     onClick = { SystemSettings.requestBatteryUnrestricted(context) })
             }
             if (hasAutostart) {
-                Divider(color = Ui.outline)
                 SettingRow(stringResource(R.string.settings_autostart), stringResource(R.string.autostart_body)) {
                     SecondaryButton(stringResource(R.string.action_open), onClick = { SystemSettings.openAutostart(context) })
                 }
             }
         }
 
-        SectionLabel(stringResource(R.string.settings_log))
-        TroubleshootingLogCard()
+        TroubleshootingLog()
 
-        SectionLabel(stringResource(R.string.settings_about))
-        Card {
+        Section(stringResource(R.string.settings_about)) {
             val versionName = remember {
                 runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
             }
@@ -104,7 +97,7 @@ internal fun SettingsScreen() {
 }
 
 @Composable
-private fun TroubleshootingLogCard() {
+private fun TroubleshootingLog() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var on by remember { mutableStateOf(SupportDiagnostics.isEnabled(context)) }
@@ -118,7 +111,7 @@ private fun TroubleshootingLogCard() {
         count = if (on) withContext(Dispatchers.IO) { SupportDiagnostics.entryCount(context) } else 0
     }
 
-    Card {
+    Section(stringResource(R.string.settings_log)) {
         SettingRow(stringResource(R.string.log_title), stringResource(R.string.log_body)) {
             AppSwitch(on, onCheckedChange = {
                 SupportDiagnostics.setEnabled(context, it)
@@ -152,7 +145,7 @@ private fun TroubleshootingLogCard() {
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            containerColor = Ui.surface,
+            containerColor = Ui.raised,
             title = { Text(stringResource(R.string.log_delete_title)) },
             text = { Text(stringResource(R.string.log_delete_body), color = Ui.textMuted) },
             confirmButton = {

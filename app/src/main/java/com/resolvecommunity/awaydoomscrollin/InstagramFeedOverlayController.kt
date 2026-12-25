@@ -1200,6 +1200,31 @@ internal class InstagramFeedOverlayController(
     private var parkedDetailTextView: TextView? = null
     private var parkedShieldContent: View? = null
 
+    /**
+     * Mounts the curtain's window ahead of its first use, fully transparent and
+     * not touchable, in the same parked state [hide] leaves it in.
+     */
+    fun prepare() {
+        if (overlay != null || parkedOverlay != null) return
+        val metrics = service.resources.displayMetrics
+        val view = createOverlay(InstagramScreen.HOME_FEED, isEnglish = true)
+        val copyKey = "${InstagramScreen.HOME_FEED.name}:${AppText.language().code}"
+        val mounted = runCatching {
+            windowManager?.addView(view, layoutParams(Rect(0, 0, metrics.widthPixels, metrics.heightPixels / 2),
+                touchable = false).apply { alpha = 0f }) ?: error("no window manager")
+        }.isSuccess
+        if (mounted) {
+            parkedOverlay = view
+            parkedCopyKey = copyKey
+            parkedMessageTextView = messageTextView
+            parkedDetailTextView = detailTextView
+            parkedShieldContent = shieldContent
+        }
+        messageTextView = null
+        detailTextView = null
+        shieldContent = null
+    }
+
     private fun restoreParkedContentWindow() {
         val view = parkedOverlay ?: return
         parkedOverlay = null

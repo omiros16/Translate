@@ -95,6 +95,28 @@ private const val YOUTUBE_BARS_RESTORE_INTERVAL_MS = 700L
 private const val KEY_INSTAGRAM_SEEN_WINDOWS = "instagram_seen_windows"
 // "top|width|instagramVersionCode" of the last Home curtain, in pixels.
 private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
+        private const val KEY_SAVED_HOME_CURTAIN_BOTTOM = "instagram_home_curtain_bottom"
+        private const val OPENING_COVER_MAX_MS = 2_500L
+        /** Lookups that wait for Instagram's UI thread together instead of in turn. */
+        private const val LOOKUP_THREADS = 8
+        /** What tells a blocked surface from the rest, and what its curtain is measured from. */
+        private val FIRST_IDS = listOf("dialog_container", "clips_tab", "feed_tab", "search_tab",
+            "direct_tab", "profile_tab", "tab_bar", "action_bar_button_back",
+            "reel_viewer_root", "story_viewer_container", "main_feed_action_bar", "explore_action_bar",
+            "grid_card_layout_container", "reels_tray_container", "search_tab_bar_layout",
+            "action_bar_search_edit_text")
+        // Instagram 454 has activity_feed_root: check it first.
+        private val NOTIFICATION_IDS = listOf("activity_feed_root", "activity_feed", "newsfeed_you",
+            "newsfeed_recycler", "notifications_recycler", "follow_requests_header")
+        /** What the general checks ask next when none of the blocked surfaces was there. */
+        private val GENERAL_IDS = listOf("inbox_refreshable_thread_list_recyclerview", "direct_inbox_action_bar",
+            "direct_inbox_search_bar", "reel_viewer_progress_bar", "reel_item_toolbar_container",
+            "profile_header_container", "profile_tabs_container", "profile_action_bar",
+            "root_clips_layout", "clips_viewer", "clips_viewer_view_pager", "clips_view_pager",
+            "clips_ufi", "clips_viewer_action_bar", "feed_preview_keep_watching_backdrop",
+            "feed_preview_keep_watching_button", "feed_preview_bottom_cta_container", "saved_view_pager",
+            "activity_feed_root", "activity_feed", "newsfeed_you", "newsfeed_recycler",
+            "notifications_recycler", "follow_requests_header", "direct_thread_header", "thread_details_pager")
         private const val YOUTUBE_QUICK_IDENTITY_MAX_NODES = 80
         private const val OVERLAY_FOREGROUND_CHECK_MS = 250L
         private const val MAX_TREE_NODES = 240
@@ -124,7 +146,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
 
     private fun canObserveSearchInput(): Boolean {
         val now = SystemClock.uptimeMillis()
-        return now >= searchInputBypassUntil && taskSwitcherOwner == null &&
+        return now >= searchInputBypassUntil && taskSwitcherOwner == null && !openingCoverShown &&
             !instagramOverlay.isNotificationShadeSuspended && !instagramResumePending &&
             !instagramResumeGeometryGate.isActive && !instagramExitInProgress &&
             !instagramProfileIngress.pending && !instagramProfileIngress.awaitingCurtainDraw &&
@@ -725,6 +747,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     private var instagramNotificationContentLaunchUntil = 0L
     /** Last Home curtain, see [InstagramHomeGeometry.tabPrecoverTop]. */
     private var lastHomeCurtainTop = -1
+    private var lastHomeCurtainBottom = 0
     private var lastHomeCurtainWindowId = -1
     private var lastHomeCurtainWidth = 0
     private val saveHomeCurtainTop = Runnable {
@@ -735,6 +758,51 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         if (prefs.getString(KEY_SAVED_HOME_CURTAIN_TOP, null) != value) {
             prefs.edit().putString(KEY_SAVED_HOME_CURTAIN_TOP, value).apply()
         }
+        if (prefs.getInt(KEY_SAVED_HOME_CURTAIN_BOTTOM, 0) != lastHomeCurtainBottom) {
+            prefs.edit().putInt(KEY_SAVED_HOME_CURTAIN_BOTTOM, lastHomeCurtainBottom).apply()
+        }
+    }
+
+    // Instagram has just opened: its first screen is Home. The curtain goes where
+    // Home's was last, on the first event and before a single lookup; the scan
+    // then confirms Home and measures, or lifts it.
+    private var openingCoverUntil = 0L
+    private val openingCoverTimeout = Runnable { endOpeningCover(lift = true); queueInstagramScan(0L) }
+    private val openingCoverShown get() = SystemClock.uptimeMillis() < openingCoverUntil
+
+    private fun coverOpeningHome(event: AccessibilityEvent, fromOutside: Boolean) {
+        val activity = event.className?.toString().orEmpty()
+        // Viewers, chats and links open windows of their own; only the main
+        // window can be Home.
+        if ((!fromOutside && !activity.endsWith("MainActivity")) || activity.endsWith("ModalActivity") ||
+            InstagramBalancedReelIngressPolicy.isLinkHandler(activity) ||
+            SystemClock.uptimeMillis() < instagramLinkReelIntentUntil ||
+            taskSwitcherOwner != null || instagramOverlay.visibleCurtain() != null ||
+            !ProtectionPreferences.isEnabled(this, ProtectedApp.INSTAGRAM)) return
+        val display = currentDisplayBounds()
+        val (top, bottom) = savedHomeCurtain(display.width()) ?: return
+        if (bottom !in (display.centerY() + 1)..display.bottom) return
+        instagramOverlay.supportReason = "opening"
+        if (!instagramOverlay.show(Rect(display.left, top, display.right, bottom),
+                InstagramScreen.HOME_FEED, isEnglish())) return
+        openingCoverUntil = SystemClock.uptimeMillis() + OPENING_COVER_MAX_MS
+        mainHandler.postDelayed(openingCoverTimeout, OPENING_COVER_MAX_MS)
+        scheduleOverlayForegroundCheck()
+        queueInstagramScan(0L)
+    }
+
+    private fun endOpeningCover(lift: Boolean) {
+        if (openingCoverUntil == 0L) return
+        openingCoverUntil = 0L
+        mainHandler.removeCallbacks(openingCoverTimeout)
+        if (lift && instagramOverlay.visibleHomeBounds() != null) instagramOverlay.hide()
+    }
+
+    private fun savedHomeCurtain(width: Int): Pair<Int, Int>? {
+        val top = savedHomeCurtainTop(width) ?: return null
+        val bottom = getSharedPreferences(ProtectionPreferences.PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt(KEY_SAVED_HOME_CURTAIN_BOTTOM, 0)
+        return if (bottom > top) top to bottom else null
     }
 
     /** The saved Home curtain top for this screen width and Instagram build, if any. */
@@ -767,8 +835,11 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     private var instagramFeedSnapshotYields = 0
     private var instagramAlternateFeedActive = false
     private var lastInstagramUserInputAt = Long.MIN_VALUE
-    private val hiddenFeedAudio: HiddenFeedAudio by lazy { HiddenFeedAudio(this, mainHandler,
-        shadeOpen = { instagramOverlay.isNotificationShadeSuspended }) }
+    private val hiddenFeedAudio: HiddenFeedAudio by lazy {
+        HiddenFeedAudio(this, mainHandler, instagramInFront = {
+            rootInActiveWindow?.packageName?.toString() == INSTAGRAM_PACKAGE
+        })
+    }
     private val instagramOverlay: InstagramFeedOverlayController by lazy {
         InstagramFeedOverlayController(
             this,
@@ -1306,6 +1377,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         SupportDiagnostics.record(this, SupportEvent.SERVICE_CONNECTED)
         SupportDiagnostics.recordPreviousExit(this)
         SupportDiagnostics.watchSettings(this)
+        hiddenFeedAudio.start()
 
         // Auto-return: the user just flipped the service toggle from Settings. Inside
         // the background-start grace period (~10 s after leaving the app) this launch
@@ -1518,8 +1590,13 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             // active accessibility root. Keep the request pending until an
             // actual Instagram root is available in scanInstagram().
             instagramResumePending = true
-            hiddenFeedAudio.onInstagramOpened()
             beginInstagramResumeProtection()
+        }
+        if (returningToInstagram || instagramWindowFresh) {
+            hiddenFeedAudio.onInstagramOpened()
+            if (instagramWindowFresh) coverOpeningHome(event, returningToInstagram)
+            // The first curtain otherwise waits for a new window's first frame.
+            if (ProtectionPreferences.isEnabled(this, ProtectedApp.INSTAGRAM)) instagramOverlay.prepare()
         }
 
         when (packageName) {
@@ -1565,9 +1642,35 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         val started = SystemClock.uptimeMillis()
         val result = runCatching { root.findAccessibilityNodeInfosByViewId(id) }
             .getOrNull().orEmpty()
-        if (nodeLookupCache.size >= 96) nodeLookupCache.clear()
+        if (nodeLookupCache.size >= 256) nodeLookupCache.clear()
         nodeLookupCache[key] = result
         return result
+    }
+
+    private var lookupPool: java.util.concurrent.ExecutorService? = null
+
+    /**
+     * Asks for [ids] at the same time and keeps the answers for the lookups that
+     * follow. A lookup is mostly waiting for Instagram's UI thread to come
+     * free; asked together, the questions wait once instead of one after the
+     * other. Android keeps a separate connection per asking thread, so the
+     * threads are few and stay.
+     */
+    private fun prefetch(root: AccessibilityNodeInfo, ids: List<String>) {
+        val missing = ids.map { "$INSTAGRAM_PACKAGE:id/$it" }
+            .filter { NodeLookupKey(root, it) !in nodeLookupCache }
+        if (missing.size < 2) return
+        val pool = lookupPool ?: java.util.concurrent.Executors.newFixedThreadPool(LOOKUP_THREADS)
+            .also { lookupPool = it }
+        val answers = runCatching {
+            pool.invokeAll(missing.map { id ->
+                java.util.concurrent.Callable { root.findAccessibilityNodeInfosByViewId(id).orEmpty() }
+            })
+        }.getOrNull() ?: return
+        // A failed lookup is left out: the check that needs it asks again.
+        missing.zip(answers).forEach { (id, answer) ->
+            runCatching { answer.get() }.onSuccess { nodeLookupCache[NodeLookupKey(root, id)] = it }
+        }
     }
 
     private fun clearNodeLookupCache() {
@@ -1812,6 +1915,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             activityCandidateSince = 0L
             return false
         }
+        prefetch(root, NOTIFICATION_IDS + InstagramActivityPagePolicy.otherPageIds)
         if (!hasNotificationListId(root)) {
             val sourcelessTap = now < activitySourcelessTapUntil
             val back = igVisible(root, "action_bar_button_back")
@@ -3054,7 +3158,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         // conversation guard is mounted synchronously above, so forcing every
         // content event into a zero-delay full scan only starves touch dispatch.
         val scanDelay = InstagramEventScanPolicy.delayMs(event.eventType,
-            nothingRecognised = lastInstagramScreen == InstagramScreen.UNKNOWN)
+            firstAfterQuiet = SystemClock.uptimeMillis() - lastInstagramScanTime > 300L)
         // Never do the full tree walk inline for each queued accessibility event.
         queueInstagramScan(scanDelay)
     }
@@ -3077,7 +3181,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             now < directReelLaunchPendingUntil || now < directDetailsLaunchPendingUntil ||
             instagramProfileIngress.pending) return false
         if (exitMainReelsTab(root, window)) return true
-        if (instagramOverlay.visibleCurtain() != null) {
+        if (instagramOverlay.visibleCurtain() != null && !openingCoverShown) {
             if (openActivityPage(root, window)) return true
             // Another window over the covered feed: a Reel or a Story.
             if (root.windowId == instagramStateMachine.currentWindowId ||
@@ -3105,6 +3209,16 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             // their own checks bring it back.
             if (instagramOverlay.visibleCurtain() != null) scanAfterPrecoverDraw()
             return true
+        }
+        if (openingCoverShown) {
+            // Not Home. If Instagram is still starting there is nothing to ask
+            // yet: look again shortly, the curtain is up.
+            prefetch(root, GENERAL_IDS)
+            if (FIRST_IDS.none { igVisible(root, it) } && GENERAL_IDS.none { igVisible(root, it) }) {
+                queueInstagramScan(48L)
+                return true
+            }
+            endOpeningCover(lift = true)
         }
         // Keyword search: the "For you" grid of Reels under the query field.
         if (searchSelected || lastInstagramScreen == InstagramScreen.SEARCH_RESULTS) {
@@ -3197,6 +3311,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             return
         }
         resumeInstagramNotificationShade(root)
+        prefetch(root, FIRST_IDS)
         // Instagram's own dialog (promo/suggestion pop-up) is the active window.
         // The feed behind it is dimmed and cannot be touched, and a curtain
         // measured from the dialog window would hide the dialog itself. Step
@@ -3382,6 +3497,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
                     0L..INSTAGRAM_USER_LAUNCH_GRACE_MS) queueInstagramScan(48L)
             return
         }
+        prefetch(root, GENERAL_IDS)
         if (refreshEnteringInstagramProfile(root, initialWindowBounds)) return
         if (refreshSettledInstagramProfile(root, initialWindowBounds, scanNow)) return
         refreshProtectedNavigationGuards(root, initialWindowBounds)
@@ -5179,12 +5295,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         hasNotificationListId(root) || staysActivityPage(root)
 
     private fun hasNotificationListId(root: AccessibilityNodeInfo): Boolean =
-        listOf(
-            // Instagram 454 has activity_feed_root: check it first.
-            "activity_feed_root", "activity_feed", "newsfeed_you",
-            "newsfeed_recycler", "notifications_recycler",
-            "follow_requests_header"
-        ).any { id -> igVisible(root, id) }
+        NOTIFICATION_IDS.any { id -> igVisible(root, id) }
 
     private fun hasFastSinglePostViewer(
         root: AccessibilityNodeInfo,
@@ -8058,7 +8169,11 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         }
     }
 
-    private fun queueYouTubeSurfaceScan(delayMs: Long = YOUTUBE_SURFACE_SCAN_DELAY_MS) {
+    /** The first event after a pause can be a new screen: look now, group only what follows. */
+    private fun youtubeScanDelay(): Long =
+        if (SystemClock.uptimeMillis() - youtubeLastScanFinishedAt > 300L) 0L else YOUTUBE_SURFACE_SCAN_DELAY_MS
+
+    private fun queueYouTubeSurfaceScan(delayMs: Long = youtubeScanDelay()) {
         val now = SystemClock.uptimeMillis()
         val requestedAt = now + delayMs
         if (youtubeSurfaceScanScheduled && youtubeSurfaceScanAt <= requestedAt) return
@@ -8078,7 +8193,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     private fun queueYouTubeContentScan() {
         val now = SystemClock.uptimeMillis()
         val earliest = youtubeLastScanFinishedAt + YOUTUBE_CONTENT_SCAN_SPACING_MS
-        queueYouTubeSurfaceScan(maxOf(YOUTUBE_SURFACE_SCAN_DELAY_MS, earliest - now))
+        queueYouTubeSurfaceScan(maxOf(youtubeScanDelay(), earliest - now))
     }
 
     private fun cancelYouTubeSurfaceScan() {
@@ -9369,8 +9484,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         InstagramTab.SEARCH to "search_tab",
         InstagramTab.PROFILE to "profile_tab"
     ).firstOrNull { (_, id) ->
-        root.findAccessibilityNodeInfosByViewId("$INSTAGRAM_PACKAGE:id/$id")
-            .any { it.isVisibleToUser && isSelectedRecursive(it, 2) }
+        igSelected(root, id)
     }?.first
 
     private fun isRecentProxiedNavigation(tab: InstagramTab, now: Long): Boolean {
@@ -10004,6 +10118,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         windowId: Int
     ): InstagramProtectionDecision {
         val previous = instagramStateMachine.currentScreen
+        if (screen != InstagramScreen.UNKNOWN) endOpeningCover(lift = screen != InstagramScreen.HOME_FEED)
         if (screen == InstagramScreen.STORY) {
             // Refreshed by every Story frame; see InstagramBalancedReelIngress.STORY_REEL.
             instagramStoryReelIntentUntil = SystemClock.uptimeMillis() + STORY_REEL_INTENT_MS
@@ -10430,6 +10545,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
             if (shown && screen == InstagramScreen.HOME_FEED) {
                 // Where Home was left; the Home tab precover starts there.
                 lastHomeCurtainTop = bounds.top
+                lastHomeCurtainBottom = bounds.bottom
                 lastHomeCurtainWindowId = currentInstagramWindowId
                 lastHomeCurtainWidth = bounds.width()
                 // Saved once it stops changing (a scroll moves it many times).
@@ -10525,6 +10641,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
     }
 
     private fun resetInstagramProtectionState() {
+        endOpeningCover(lift = false)
         releaseDirectModalCover("reset")
         instagramCollectionFeedOrigin = null
         precoverDrawPendingUntil = 0L
@@ -10826,6 +10943,7 @@ private const val KEY_SAVED_HOME_CURTAIN_TOP = "instagram_home_curtain_top"
         mainHandler.removeCallbacksAndMessages(null)
         instagramFastExitHandler.removeCallbacksAndMessages(null)
         instagramFastExitThread.quitSafely()
+        lookupPool?.shutdownNow()
         notifyProtectionDisabled()
         super.onDestroy()
     }

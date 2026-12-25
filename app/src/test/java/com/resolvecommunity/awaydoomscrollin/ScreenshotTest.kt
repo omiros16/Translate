@@ -12,8 +12,11 @@ import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Rule
 import org.junit.Test
@@ -91,6 +94,43 @@ class ScreenshotTest {
     @Test fun setupEnglish() = shoot("setup_en", { SetupScreen(onDone = {}) })
 
     @Test @Config(qualifiers = "+el") fun setupGreek() = shoot("setup_el", { SetupScreen(onDone = {}) })
+
+    @Test @Config(qualifiers = "+el") fun setupDoneGreek() {
+        protectionRunning()
+        shoot("setup_running_el", { SetupScreen(onDone = {}) })
+    }
+
+    @Test @Config(qualifiers = "+el") fun homeLockedGreek() {
+        install("com.instagram.android"); install("com.google.android.youtube")
+        protectionRunning(); seedStats(); ProtectionPreferences.lock(prefs)
+        shoot("home_locked_el", { HomeScreen(prefs, openApps = {}) })
+    }
+
+    @Test @Config(qualifiers = "+el") fun appsLockedGreek() {
+        install("com.instagram.android"); install("com.google.android.youtube")
+        ProtectionPreferences.setEnabled(prefs, ProtectedApp.YOUTUBE, false)
+        shoot("apps_locked_el", { AppsScreen(prefs) }) {
+            rule.onNodeWithText("Κλείδωμα").performClick()
+            check(!ProtectionPreferences.isLocked(prefs)) { "one tap must not lock" }
+            rule.onAllNodesWithText("Κλείδωμα")[1].performClick()
+            rule.waitForIdle()
+            check(ProtectionPreferences.isLocked(prefs))
+        }
+    }
+
+    @Test @Config(qualifiers = "+el", sdk = [34]) fun largeTextGreek() {
+        install("com.instagram.android"); install("com.google.android.youtube")
+        protectionRunning(); seedStats()
+        shoot("home_large_text_el", {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
+                androidx.compose.ui.unit.Density(2f, 1.6f)) { HomeScreen(prefs, openApps = {}) }
+        })
+    }
+
+    @Test fun launcherIcon() = shoot("icon", {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher_foreground), null,
+            androidx.compose.ui.Modifier.size(216.dp))
+    })
 
     @Test fun homeOffEmpty() = shoot("home_off_empty_en", { HomeScreen(prefs, openApps = {}) })
 

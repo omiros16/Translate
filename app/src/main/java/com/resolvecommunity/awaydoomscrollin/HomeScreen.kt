@@ -7,11 +7,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Divider
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,9 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -54,65 +58,68 @@ internal fun HomeScreen(prefs: SharedPreferences, openApps: () -> Unit) {
         ProtectedApp.entries.filter { ProtectionPreferences.isEnabled(prefs, it) && InstalledApps.isAvailable(context, it) }
     }
 
-    ScreenColumn {
-        ScreenTitle(stringResource(R.string.app_name))
-        StatusCard(state, protectedApps, prefs, battery, openAccessibility, openApps)
-        TodayCard(prefs, today, version)
-        if (remember(version) { BlockStats.total(prefs) } == 0) {
-            Card {
-                Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleMedium)
-                Muted(stringResource(R.string.home_empty_body))
+    val running = state == ProtectionServiceState.RUNNING && protectedApps.isNotEmpty()
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Curtain(when {
+            running -> 1f
+            state == ProtectionServiceState.LISTED_NOT_RUNNING -> 0.5f
+            else -> 0f
+        })
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(32.dp)) {
+            Status(state, protectedApps, remember(version) { ProtectionPreferences.isLocked(prefs) },
+                openAccessibility, openApps)
+            if (running && !battery) Panel {
+                StatusLine(Tone.WARNING, stringResource(R.string.home_battery_title))
+                Muted(stringResource(R.string.home_battery_body))
+                SecondaryButton(stringResource(R.string.action_battery),
+                    onClick = { SystemSettings.requestBatteryUnrestricted(context) })
             }
-        } else {
-            WeekCard(prefs, today, version)
-            RecentCard(prefs, version)
+            if (remember(version) { BlockStats.total(prefs) } == 0) {
+                Section(stringResource(R.string.home_empty_title)) { Muted(stringResource(R.string.home_empty_body)) }
+            } else {
+                Today(prefs, protectedApps, today, version)
+                Week(prefs, today, version)
+                Recent(prefs, version)
+            }
         }
     }
 }
 
+/** Is protection running, and if not, what to tap. */
 @Composable
-private fun StatusCard(
+private fun Status(
     state: ProtectionServiceState,
     protectedApps: List<ProtectedApp>,
-    prefs: SharedPreferences,
-    batteryUnrestricted: Boolean,
+    locked: Boolean,
     openAccessibility: () -> Unit,
     openApps: () -> Unit
 ) {
-    val context = LocalContext.current
-    Card {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when {
             state == ProtectionServiceState.OFF -> {
-                StatusLine(Tone.BAD, stringResource(R.string.status_off))
+                ScreenTitle(stringResource(R.string.status_off))
                 Muted(stringResource(R.string.home_off_body))
                 PrimaryButton(stringResource(R.string.action_turn_on), onClick = openAccessibility)
             }
             state == ProtectionServiceState.LISTED_NOT_RUNNING -> {
-                StatusLine(Tone.WARNING, stringResource(R.string.status_stuck))
+                ScreenTitle(stringResource(R.string.status_stuck))
                 Muted(stringResource(R.string.stuck_hint))
                 PrimaryButton(stringResource(R.string.action_open_accessibility), onClick = openAccessibility)
             }
             protectedApps.isEmpty() -> {
-                StatusLine(Tone.WARNING, stringResource(R.string.home_no_apps))
+                ScreenTitle(stringResource(R.string.home_no_apps))
                 Muted(stringResource(R.string.home_no_apps_body))
                 PrimaryButton(stringResource(R.string.action_choose_apps), onClick = openApps)
             }
             else -> {
-                StatusLine(Tone.GOOD, stringResource(R.string.status_running))
-                protectedApps.forEach { app ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppIcon(app)
-                        Spacer(Modifier.width(12.dp))
-                        Text(app.displayName, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        Muted(modeName(ProtectionPreferences.getMode(prefs, app)))
-                    }
-                }
-                if (!batteryUnrestricted) {
-                    Divider(color = Ui.outline)
-                    StatusLine(Tone.WARNING, stringResource(R.string.home_battery_title))
-                    Muted(stringResource(R.string.home_battery_body))
-                    SecondaryButton(stringResource(R.string.action_battery),
-                        onClick = { SystemSettings.requestBatteryUnrestricted(context) })
+                ScreenTitle(stringResource(R.string.status_running))
+                if (locked) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = Ui.accent,
+                        modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Muted(stringResource(R.string.home_locked))
                 }
             }
         }
@@ -125,50 +132,46 @@ internal fun modeName(mode: ProtectionMode): String = stringResource(
 )
 
 @Composable
-private fun TodayCard(prefs: SharedPreferences, today: LocalDate, version: Int) {
-    val blocks = remember(version, today) { BlockStats.onDay(prefs, today) }
+private fun Today(prefs: SharedPreferences, apps: List<ProtectedApp>, today: LocalDate, version: Int) {
     val streak = remember(version) { prefs.getInt(AccessibilityStreakPolicy.KEY_STREAK_DAYS, 0) }
     val curtainMs = remember(version) {
         InstagramProtectionMetrics.todayMs(prefs) + YouTubeProtectionMetrics.todayMs(prefs)
     }
-    Card {
-        SectionLabelInCard(stringResource(R.string.home_today))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(blocks.toString(), fontSize = 44.sp, fontWeight = FontWeight.SemiBold, lineHeight = 44.sp)
-            Spacer(Modifier.width(12.dp))
-            Muted(plural(R.plurals.blocks_today, blocks), Modifier.padding(bottom = 6.dp))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            ProtectedApp.entries.forEach { app ->
-                Muted("${app.displayName} ${remember(version, today) { BlockStats.onDay(prefs, today, app) }}")
+    Section(stringResource(R.string.home_blocks_today)) {
+        apps.forEach { app ->
+            val blocks = remember(version, today) { BlockStats.onDay(prefs, today, app) }
+            Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(app)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(app.displayName, style = MaterialTheme.typography.titleMedium)
+                    Muted(modeName(ProtectionPreferences.getMode(prefs, app)))
+                }
+                val spoken = plural(R.plurals.blocks, blocks)
+                Text(blocks.toString(), style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { contentDescription = spoken })
             }
         }
-        Divider(color = Ui.outline)
-        Fact(stringResource(R.string.home_streak), plural(R.plurals.days, streak, streak),
-            stringResource(R.string.home_streak_body))
         Fact(stringResource(R.string.home_curtain_time), formatMeasuredDuration(curtainMs),
             stringResource(R.string.home_curtain_time_body))
+        Fact(stringResource(R.string.home_streak), plural(R.plurals.days, streak),
+            stringResource(R.string.home_streak_body))
     }
-}
-
-@Composable
-private fun SectionLabelInCard(text: String) {
-    Text(text, color = Ui.textMuted, style = MaterialTheme.typography.labelLarge)
 }
 
 @Composable
 private fun Fact(title: String, value: String, body: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row {
-            Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            Text(value, style = MaterialTheme.typography.titleSmall, color = Ui.text)
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(value, style = MaterialTheme.typography.titleMedium)
         }
         Muted(body)
     }
 }
 
 @Composable
-private fun WeekCard(prefs: SharedPreferences, today: LocalDate, version: Int) {
+private fun Week(prefs: SharedPreferences, today: LocalDate, version: Int) {
     val days = remember(today) { (6 downTo 0).map { today.minusDays(it.toLong()) } }
     val counts = remember(version, today) { days.map { BlockStats.onDay(prefs, it) } }
     val busiest = remember(version, today) {
@@ -177,8 +180,7 @@ private fun WeekCard(prefs: SharedPreferences, today: LocalDate, version: Int) {
     }
     var selected by remember { mutableIntStateOf(6) }
     val locale = Locale.getDefault()
-    Card {
-        SectionLabelInCard(stringResource(R.string.home_week))
+    Section(stringResource(R.string.home_week)) {
         val day = days[selected]
         val dayName = if (day == today) stringResource(R.string.today)
             else day.dayOfWeek.getDisplayName(TextStyle.FULL, locale).replaceFirstChar { it.titlecase(locale) }
@@ -207,7 +209,7 @@ private fun WeekBars(
 ) {
     val max = (counts.maxOrNull() ?: 0).coerceAtLeast(1)
     val measurer = rememberTextMeasurer()
-    val valueStyle = UiTextStyle(color = Ui.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    val valueStyle = UiTextStyle(fontFamily = Ui.body, color = Ui.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     Row(Modifier.fillMaxWidth().height(132.dp)) {
         counts.forEachIndexed { index, count ->
             Column(
@@ -235,7 +237,7 @@ private fun WeekBars(
                                 bottomLeftCornerRadius = CornerRadius.Zero, bottomRightCornerRadius = CornerRadius.Zero
                             ))
                         }
-                        drawPath(path, Ui.chart)
+                        drawPath(path, if (index == selected) Ui.accent else Ui.accentDim)
                         barTop = top
                     }
                     if (index == selected) {
@@ -243,10 +245,9 @@ private fun WeekBars(
                         val label = measurer.measure(count.toString(), valueStyle)
                         drawText(label, topLeft = Offset((size.width - label.size.width) / 2f,
                             barTop - label.size.height - 2.dp.toPx()))
-                        drawRect(Ui.text, Offset(left, size.height + 2.dp.toPx()), Size(barWidth, 2.dp.toPx()))
                     }
                 }
-                Text(labels[index], fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp),
+                Text(labels[index], fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp),
                     color = if (index == selected) Ui.text else Ui.textMuted,
                     fontWeight = if (index == selected) FontWeight.SemiBold else FontWeight.Normal)
             }
@@ -255,7 +256,7 @@ private fun WeekBars(
 }
 
 @Composable
-private fun RecentCard(prefs: SharedPreferences, version: Int) {
+private fun Recent(prefs: SharedPreferences, version: Int) {
     val recent = remember(version) { BlockStats.recent(prefs).take(5) }
     if (recent.isEmpty()) return
     val zone = ZoneId.systemDefault()
@@ -264,8 +265,7 @@ private fun RecentCard(prefs: SharedPreferences, version: Int) {
     val date = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val todayLabel = stringResource(R.string.today)
     val yesterdayLabel = stringResource(R.string.yesterday)
-    Card {
-        SectionLabelInCard(stringResource(R.string.home_recent))
+    Section(stringResource(R.string.home_recent)) {
         recent.forEach { item ->
             val at = java.time.Instant.ofEpochMilli(item.timeMs).atZone(zone)
             val day = when (at.toLocalDate()) {
@@ -276,7 +276,7 @@ private fun RecentCard(prefs: SharedPreferences, version: Int) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(item.app)
                 Spacer(Modifier.width(12.dp))
-                Text(item.app.displayName, modifier = Modifier.weight(1f))
+                Text(item.app.displayName, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Muted("$day ${at.format(time)}")
             }
         }

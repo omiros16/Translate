@@ -1,7 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 15dp of the 108dp adaptive-icon canvas, as a fraction: a dp inset stays
-     45px at every rendered size and shrank the mark in small icons (App info,
-     share sheets) to under half of the tile. -->
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@drawable/ic_splash_logo"
-    android:inset="13.9%" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFF1EFE4" android:pathData="M30,27h48a2,2 0 0 1 0,4h-48a2,2 0 0 1 0,-4z" />
+    <path android:fillColor="#FFE3A93C"
+        android:pathData="M33.00,31L40.00,31L40.00,76Q36.50,82 33.00,76z" />
+    <path android:fillColor="#FFC2872A"
+        android:pathData="M40.00,31L47.00,31L47.00,76Q43.50,82 40.00,76z" />
+    <path android:fillColor="#FFE3A93C"
+        android:pathData="M47.00,31L54.00,31L54.00,76Q50.50,82 47.00,76z" />
+    <path android:fillColor="#FFC2872A"
+        android:pathData="M54.00,31L61.00,31L61.00,76Q57.50,82 54.00,76z" />
+    <path android:fillColor="#FFE3A93C"
+        android:pathData="M61.00,31L68.00,31L68.00,76Q64.50,82 61.00,76z" />
+    <path android:fillColor="#FFC2872A"
+        android:pathData="M68.00,31L75.00,31L75.00,76Q71.50,82 68.00,76z" />
+</vector>

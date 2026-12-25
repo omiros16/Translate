@@ -35,15 +35,45 @@ class InstagramBlockingTest {
         assertTrue("$name was covered after $ms ms", ms in 0..limitMs)
     }
 
-    // The upstream order of checks measures here 690 (Home), 674 (Explore), 817
-    // (keyword grid) and 337 ms (Reels tab); a swipe from Messages to Reels
-    // got Back but no cover.
-    @Test fun homeIsCoveredWhenInstagramOpens() = coveredAfter("home", FakeInstagram.home(), 250)
-    @Test fun exploreIsCoveredWhenInstagramOpens() = coveredAfter("explore", FakeInstagram.explore(), 250)
-    @Test fun reelsTabIsCoveredWhenInstagramOpens() = coveredAfter("reels", FakeInstagram.reelsTab(), 100)
+    // The upstream order of checks, one lookup after the other, measures here
+    // 690 (Home), 674 (Explore), 817 (keyword grid) and 337 ms (Reels tab); a
+    // swipe from Messages to Reels got Back but no cover.
+    @Test fun homeIsCoveredWhenInstagramOpens() = coveredAfter("home", FakeInstagram.home(), 120)
+    @Test fun exploreIsCoveredWhenInstagramOpens() = coveredAfter("explore", FakeInstagram.explore(), 120)
+    @Test fun reelsTabIsCoveredWhenInstagramOpens() = coveredAfter("reels", FakeInstagram.reelsTab(), 120)
+    /** The phone knows Home's place from an earlier visit; Instagram opens in a new window. */
+    private fun reopened(): FakeInstagram {
+        settle(FakeInstagram.home())
+        ig.close()
+        return FakeInstagram().also { ig = it }
+    }
+    @Test fun openingInstagramIsCoveredOnItsFirstEvent() {
+        reopened()
+        FakeInstagram.lookups = 0
+        ig.display(FakeInstagram.screen(), 21) // Still starting: nothing to recognise.
+        ig.event(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, window = 21)
+        assertEquals(InstagramScreen.HOME_FEED, ig.curtain)
+        assertEquals("covered before any lookup", 0, FakeInstagram.lookups)
+        ig.run(500)
+        settle(FakeInstagram.home(), 21)
+        assertEquals(InstagramScreen.HOME_FEED, ig.curtain)
+    }
+    @Test fun openingOnAChatLiftsTheOpeningCurtain() {
+        reopened()
+        go(FakeInstagram.inbox(), 21)
+        assertTrue(ig.until { ig.curtain == null } in 0..250)
+        ig.run(3_000)
+        assertFalse(ig.covered)
+    }
+    @Test fun anUnknownFirstPageIsNotKeptCovered() {
+        reopened()
+        go(FakeInstagram.screen(FakeInstagram.node("login_form", FakeInstagram.display)), 21)
+        ig.run(4_000)
+        assertFalse(ig.covered)
+    }
     @Test fun swipeFromMessagesToExploreIsCovered() {
         settle(FakeInstagram.inbox())
-        coveredAfter("messages to explore", FakeInstagram.explore(), 300)
+        coveredAfter("messages to explore", FakeInstagram.explore(), 120)
         ig.run(3_000)
         assertEquals(InstagramScreen.EXPLORE, ig.curtain)
     }
@@ -51,30 +81,30 @@ class InstagramBlockingTest {
         settle(FakeInstagram.explore())
         val measured = ig.overlay.visibleCurtain()?.second
         settle(FakeInstagram.inbox())
-        coveredAfter("explore again", FakeInstagram.explore(), 220)
+        coveredAfter("explore again", FakeInstagram.explore(), 120)
         assertEquals(measured, ig.overlay.visibleCurtain()?.second)
     }
     @Test fun swipeFromMessagesToReelsIsCoveredBeforeBack() {
         settle(FakeInstagram.inbox())
-        coveredAfter("messages to reels", FakeInstagram.reelsTab(), 150)
+        coveredAfter("messages to reels", FakeInstagram.reelsTab(), 120)
         ig.until { ig.backs > 0 }
         assertTrue(ig.covered)
     }
     @Test fun swipeFromProfileToReelsIsCovered() {
         settle(FakeInstagram.profile())
-        coveredAfter("profile to reels", FakeInstagram.reelsTab(), 150)
+        coveredAfter("profile to reels", FakeInstagram.reelsTab(), 120)
     }
     @Test fun keywordSearchGridIsCoveredAndStaysCovered() {
         settle(FakeInstagram.inbox())
-        coveredAfter("keyword grid", FakeInstagram.keywordResults(), 300)
+        coveredAfter("keyword grid", FakeInstagram.keywordResults(), 120)
         ig.run(3_000)
         assertEquals(InstagramScreen.EXPLORE, ig.curtain)
     }
     @Test fun strictCoversTheSameFeeds() {
         ig.setMode(ProtectionMode.STRICT)
-        coveredAfter("strict explore", FakeInstagram.explore(), 250)
+        coveredAfter("strict explore", FakeInstagram.explore(), 120)
         settle(FakeInstagram.inbox())
-        coveredAfter("strict reels", FakeInstagram.reelsTab(), 150)
+        coveredAfter("strict reels", FakeInstagram.reelsTab(), 120)
     }
 
     @Test fun aReelOpenedFromExploreIsCoveredAndClosed() {
@@ -155,7 +185,7 @@ class InstagramBlockingTest {
         assertFalse("Activity stays open", ig.covered)
         assertEquals(0, ig.backs)
         go(FakeInstagram.home(heartId))
-        assertTrue("Home is covered again", ig.untilCovered() in 0..400)
+        assertTrue("Home is covered again", ig.untilCovered() in 0..300)
         ig.run(3_000)
         assertEquals(InstagramScreen.HOME_FEED, ig.curtain)
     }

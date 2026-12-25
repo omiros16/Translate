@@ -49,8 +49,8 @@ internal class FakeInstagram {
         @Implementation override fun getChildCount(): Int = kids.size
         @Implementation override fun getChild(index: Int): AccessibilityNodeInfo? = kids.getOrNull(index)
         @Implementation fun findAccessibilityNodeInfosByViewId(id: String): List<AccessibilityNodeInfo> {
-            onLookup(); lookups++; trace += id.substringAfter(":id/")
-            SystemClock.setCurrentTimeMillis(SystemClock.uptimeMillis() + LOOKUP_MS)
+            onLookup(); lookups++; trace += (if (together) "" else "!") + id.substringAfter(":id/")
+            if (!together) SystemClock.setCurrentTimeMillis(SystemClock.uptimeMillis() + LOOKUP_MS)
             val found = mutableListOf<AccessibilityNodeInfo>()
             fun visit(node: AccessibilityNodeInfo) {
                 if (node.viewIdResourceName == id) found += node
@@ -65,6 +65,25 @@ internal class FakeInstagram {
         const val PACKAGE = "com.instagram.android"
         const val MAIN_WINDOW = 10
         const val LOOKUP_MS = 16L
+        private var together = false
+
+        /** Eight lookups at a time wait for Instagram's UI thread once. */
+        private val pool = object : java.util.concurrent.AbstractExecutorService() {
+            override fun <T> invokeAll(tasks: Collection<java.util.concurrent.Callable<T>>) =
+                tasks.chunked(8).flatMap { round ->
+                    SystemClock.setCurrentTimeMillis(SystemClock.uptimeMillis() + LOOKUP_MS)
+                    together = true
+                    try {
+                        round.map { java.util.concurrent.FutureTask(it).apply { run() } }
+                    } finally { together = false }
+                }
+            override fun execute(command: Runnable) = command.run()
+            override fun shutdown() = Unit
+            override fun shutdownNow() = emptyList<Runnable>()
+            override fun isShutdown() = false
+            override fun isTerminated() = false
+            override fun awaitTermination(timeout: Long, unit: java.util.concurrent.TimeUnit) = true
+        }
         var lookups = 0
         val clicked = mutableListOf<String>()
         var onLookup: () -> Unit = {}
@@ -174,9 +193,15 @@ internal class FakeInstagram {
     init {
         lookups = 0
         clicked.clear()
+        // A phone has been on for a while.
+        SystemClock.setCurrentTimeMillis(SystemClock.uptimeMillis() + 60_000L)
         service = Robolectric.buildService(AntiScrollService::class.java).create().get()
         AppText.init(service)
         AccessibilityConsent.accept(service)
+        shadowOf(service.packageManager).installPackage(android.content.pm.PackageInfo().apply {
+            packageName = PACKAGE
+            applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = PACKAGE }
+        })
         state = Shadow.extract(service)
         overlay = AntiScrollService::class.java.getDeclaredMethod("getInstagramOverlay").run {
             isAccessible = true
@@ -187,6 +212,7 @@ internal class FakeInstagram {
     init {
         // The search reader's worker thread, on the test's own clock.
         fun field(name: String) = AntiScrollService::class.java.getDeclaredField(name).apply { isAccessible = true }
+        field("lookupPool").set(service, pool)
         val main = android.os.Handler(Looper.getMainLooper())
         val reader = InstagramSearchInputReader({ service.rootInActiveWindow }, { service.windows },
             expectHome = { field("searchInputExpectHome").getBoolean(service) })

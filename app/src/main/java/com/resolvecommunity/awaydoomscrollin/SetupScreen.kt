@@ -8,22 +8,16 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,12 +25,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 
@@ -56,7 +47,7 @@ internal fun rememberOpenAccessibility(): () -> Unit {
     if (showDisclosure) {
         AlertDialog(
             onDismissRequest = { showDisclosure = false },
-            containerColor = Ui.surface,
+            containerColor = Ui.raised,
             title = { Text(stringResource(R.string.disclosure_title)) },
             text = {
                 Text(stringResource(R.string.disclosure_text), color = Ui.textMuted,
@@ -95,8 +86,26 @@ internal fun ProtectionStatusLine(state: ProtectionServiceState) {
 
 @Composable
 internal fun SetupScreen(onDone: () -> Unit) {
-    val context = LocalContext.current
     val state = rememberProtectionState()
+
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        Curtain(if (state == ProtectionServiceState.RUNNING) 1f else 0f)
+        Column(
+            Modifier.padding(horizontal = 20.dp).padding(top = 24.dp, bottom = 32.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(32.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ScreenTitle(stringResource(R.string.setup_title))
+                Text(stringResource(R.string.setup_intro), color = Ui.textMuted, style = MaterialTheme.typography.bodyLarge)
+            }
+            SetupSteps(state, onDone)
+        }
+    }
+}
+
+@Composable
+private fun SetupSteps(state: ProtectionServiceState, onDone: () -> Unit) {
+    val context = LocalContext.current
     val openAccessibility = rememberOpenAccessibility()
     var notificationsOk by remember { mutableStateOf(notificationsAllowed(context)) }
     val battery = rememberOnResume { SystemSettings.isBatteryUnrestricted(context) }
@@ -105,84 +114,66 @@ internal fun SetupScreen(onDone: () -> Unit) {
     }
     val showNotificationsStep = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val hasAutostart = remember { SystemSettings.hasAutostartSetting(context) }
-
-    Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
-            .padding(top = 48.dp, bottom = 24.dp).navigationBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.SemiBold)
-        Text(stringResource(R.string.setup_intro), color = Ui.textMuted, style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.height(4.dp))
-
-        SetupStep(1, stringResource(R.string.setup_access_title)) {
-            Muted(stringResource(R.string.setup_access_body))
-            ProtectionStatusLine(state)
-            if (state != ProtectionServiceState.RUNNING) {
-                PrimaryButton(stringResource(R.string.action_turn_on), onClick = openAccessibility)
-                Muted(stringResource(R.string.setup_access_path, SystemSettings.accessibilityPath(context)))
-                if (state == ProtectionServiceState.LISTED_NOT_RUNNING) {
-                    Muted(stringResource(R.string.stuck_hint))
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    Muted(stringResource(R.string.setup_restricted_hint))
-                    SecondaryButton(stringResource(R.string.action_app_info), onClick = { SystemSettings.openAppInfo(context) })
-                }
+    SetupStep(1, stringResource(R.string.setup_access_title)) {
+        Muted(stringResource(R.string.setup_access_body))
+        ProtectionStatusLine(state)
+        if (state != ProtectionServiceState.RUNNING) {
+            PrimaryButton(stringResource(R.string.action_turn_on), onClick = openAccessibility)
+            Muted(stringResource(R.string.setup_access_path, SystemSettings.accessibilityPath(context)))
+            if (state == ProtectionServiceState.LISTED_NOT_RUNNING) {
+                Muted(stringResource(R.string.stuck_hint))
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Muted(stringResource(R.string.setup_restricted_hint))
+                SecondaryButton(stringResource(R.string.action_app_info), onClick = { SystemSettings.openAppInfo(context) })
             }
         }
+    }
 
-        if (showNotificationsStep) {
-            SetupStep(2, stringResource(R.string.setup_notifications_title)) {
-                Muted(stringResource(R.string.setup_notifications_body))
-                if (notificationsOk) {
-                    StatusLine(Tone.GOOD, stringResource(R.string.state_allowed))
-                } else {
-                    SecondaryButton(stringResource(R.string.action_allow),
-                        onClick = { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) })
-                }
-            }
-        }
-
-        SetupStep(if (showNotificationsStep) 3 else 2, stringResource(R.string.setup_background_title)) {
-            Muted(stringResource(R.string.setup_background_body))
-            if (battery) {
-                StatusLine(Tone.GOOD, stringResource(R.string.battery_unrestricted))
+    if (showNotificationsStep) {
+        SetupStep(2, stringResource(R.string.setup_notifications_title)) {
+            Muted(stringResource(R.string.setup_notifications_body))
+            if (notificationsOk) {
+                StatusLine(Tone.GOOD, stringResource(R.string.state_allowed))
             } else {
-                SecondaryButton(stringResource(R.string.action_battery),
-                    onClick = { SystemSettings.requestBatteryUnrestricted(context) })
-            }
-            if (hasAutostart) {
-                Muted(stringResource(R.string.autostart_body))
-                SecondaryButton(stringResource(R.string.action_autostart), onClick = { SystemSettings.openAutostart(context) })
+                SecondaryButton(stringResource(R.string.action_allow),
+                    onClick = { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) })
             }
         }
+    }
 
-        Spacer(Modifier.height(8.dp))
-        if (state == ProtectionServiceState.RUNNING) {
-            PrimaryButton(stringResource(R.string.setup_done), onClick = onDone)
+    SetupStep(if (showNotificationsStep) 3 else 2, stringResource(R.string.setup_background_title)) {
+        Muted(stringResource(R.string.setup_background_body))
+        if (battery) {
+            StatusLine(Tone.GOOD, stringResource(R.string.battery_unrestricted))
         } else {
-            // Turning protection on is the one primary action here; finishing without it is secondary.
-            SecondaryButton(stringResource(R.string.setup_done), onClick = onDone, modifier = Modifier.fillMaxWidth())
-            Text(stringResource(R.string.setup_done_later), color = Ui.textMuted, textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth())
+            SecondaryButton(stringResource(R.string.action_battery),
+                onClick = { SystemSettings.requestBatteryUnrestricted(context) })
         }
+        if (hasAutostart) {
+            Muted(stringResource(R.string.autostart_body))
+            SecondaryButton(stringResource(R.string.action_autostart), onClick = { SystemSettings.openAutostart(context) })
+        }
+    }
+
+    if (state == ProtectionServiceState.RUNNING) {
+        PrimaryButton(stringResource(R.string.setup_done), onClick = onDone)
+    } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Turning protection on is the one primary action here; finishing without it is secondary.
+        SecondaryButton(stringResource(R.string.setup_done), onClick = onDone, modifier = Modifier.fillMaxWidth())
+        Muted(stringResource(R.string.setup_done_later))
     }
 }
 
+/** The numbers are real: the steps are done in this order. */
 @Composable
 private fun SetupStep(number: Int, title: String, content: @Composable () -> Unit) {
-    Card {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = CircleShape, color = Ui.surfaceHigh, modifier = Modifier.size(28.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(number.toString(), color = Ui.accent, style = MaterialTheme.typography.labelLarge)
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.fillMaxWidth())
+    Row {
+        Text(number.toString(), color = Ui.accent, style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.width(32.dp))
+        Column(Modifier.weight(1f).padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            content()
         }
-        content()
     }
 }
